@@ -1,0 +1,605 @@
+
+Build a complete tic-tac-toe game with a polished UI as ONE self-contained HTML file (inline CSS and JavaScript, no external libraries or network requests). Requirements: 3x3 board playable by mouse and keyboard; two modes: two players on the same device, and play against the computer (the computer must never lose); show whose turn it is; detect wins and draws; highlight the winning line; keep a score tally across rounds; a restart button. Output only the full file in a single ```html code block.
+
+We need output only the full file in a single html code block.
+
+We need polished UI. Inline CSS and JavaScript, no external libraries or network requests.
+
+Need mouse and keyboard playable. Two modes: two players same device, and play against computer (computer must never lose). Show whose turn it is; detect wins and draws; highlight winning line; keep score tally across rounds; restart button.
+
+We should ensure computer never loses: use minimax algorithm.
+
+Keyboard: allow arrow keys? Or number keys? Probably allow 1-9 keys mapping to cells. Also allow mouse click.
+
+Score tally across rounds. Restart button resets board but keep score? Or restart round. Probably restart current round.
+
+Need polished UI. Use modern CSS.
+
+Make self-contained HTML file.
+
+Output only full file in a single ```html code block.
+
+We must ensure no external libraries. Use inline CSS/JS.
+
+Implementation details:
+
+HTML structure:
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe</title>
+<style>...</style>
+</head>
+<body>...</body>
+</html>
+
+Board: grid 3x3 of buttons or divs.
+
+Mode selector: radio buttons or select: Two Players / vs Computer
+
+Show turn indicator.
+
+Score: X wins, O wins, Draws.
+
+Highlight winning line: add class winning to cells.
+
+Computer never loses: minimax with perfect play. If first player X, computer could be O, and if X starts, perfect play leads to draw. Never lose. If computer is X, can force win? If computer starts? We need to decide. Typically computer plays O. Might allow computer to be X or O. Simpler: computer always plays O. If mode vs computer, player is X, computer is O. Then computer never loses (draw at worst). If player is X first. That's okay.
+
+But requirement: computer must never lose. Could allow computer to play as X if player chooses O? Might be more complex. Simpler: player always X, computer O. Player goes first. Computer never loses.
+
+Keyboard: listen keydown. Map keys 1-9 to cells. Or arrow navigation + space/enter. Simpler: allow numbers 1-9. Maybe also allow keys 1-9 with layout:
+
+1 2 3
+4 5 6
+7 8 9
+
+Provide instructions.
+
+Restart button: resets board.
+
+Score tally across rounds. When game ends, update scores, then next round? Auto reset? Maybe show modal and allow next round button or auto start new round after short delay.
+
+Show whose turn it is.
+
+Polished UI: dark mode gradient, glassmorphism, animations.
+
+Implementation plan:
+
+JS:
+
+const cells = [...document.querySelectorAll('.cell')];
+let board = Array(9).fill('');
+let currentPlayer = 'X';
+let gameActive = true;
+let mode = 'two'; // two or vs
+let scores = {X:0, O:0, D:0};
+let winningLine = null;
+
+winning combos: [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+
+render board.
+
+handle click: if gameActive and cell empty and ... then make move.
+
+If mode vs and currentPlayer === 'O' -> computer move after delay.
+
+Computer move using minimax.
+
+Minimax function returns best move for O.
+
+We need never lose: minimax ensures optimal.
+
+Keyboard handling: document.addEventListener('keydown', e => {
+ if e.key >= '1' && e.key <= '9' => index = parseInt(e.key)-1; if board[index]==='' then make move...
+})
+
+Also maybe allow arrow keys to navigate? Might be overkill.
+
+Show turn indicator: element #turn.
+
+Highlight winning line: add class winning to those cells.
+
+Restart button resets board but keep scores.
+
+Mode switch: when changed, reset game.
+
+Score tally display.
+
+Polished UI: Use CSS variables, grid, hover effects, transitions.
+
+Ensure no external libraries.
+
+Make accessible.
+
+Output only code block.
+
+Edge cases: computer move should not happen if game already over.
+
+Make sure after win/draw, gameActive false, show message.
+
+After game ends, if mode vs computer, automatically start new round after 1.5 sec? Might keep score. Requirement: keep score tally across rounds. Restart button exists. Probably after win, allow player to click Restart to start new round.
+
+Let's implement: after game over, show message, disable board, show "Next Round" button? Could use Restart button to start new round.
+
+Simpler: on win/draw, gameActive false, update scores, show message. Restart button resets board and gameActive true.
+
+Also show whose turn it is: update after each move.
+
+Keyboard playable: need cells focusable? Buttons are focusable.
+
+Provide aria labels.
+
+Make UI polished: container centered, background gradient, card.
+
+Use CSS: font-family system.
+
+Add animations for placement.
+
+Implementation details in JS:
+
+function makeMove(index, player) {...}
+
+function checkWinner() returns {winner, line}
+
+function updateScores...
+
+function renderScores()
+
+function resetBoard(keepScores = true)
+
+function computerMove()
+
+minimax(board, depth, isMaximizing)
+if winner...
+
+Score for O maximizing? Actually O is computer. Player X minimizing.
+
+We need to handle board array.
+
+Minimax implementation:
+
+function evaluate(board) {
+ winner = checkWinner...
+ if winner === 'O' return 10 - depth
+ if winner === 'X' return depth -10? Actually minimizing.
+ if draw return 0
+}
+
+Standard.
+
+Find best move.
+
+Implementation steps.
+
+Ensure computer never loses: minimax ensures optimal.
+
+Potential issue: if mode vs computer and player can choose X or O? Keep fixed.
+
+Alternative: allow player to choose symbol? Keep simple.
+
+Mode selector: <select id="mode"><option value="two">Two Players</option><option value="ai">Play vs Computer</option></select>
+
+Turn indicator: <div id="status">X's turn</div>
+
+Score: <div id="score">X:0 O:0 D:0</div>
+
+Winning line highlight: cells get class win.
+
+Restart button: <button id="restart">Restart Round</button>
+
+Also maybe New Game resets scores.
+
+Let's provide restart button resets board only.
+
+Add keyboard instructions in footer.
+
+Make sure CSS inline.
+
+Output only code block with ```html ...```.
+
+Potential improvements: Use CSS grid.
+
+Make cells as button elements with data-index.
+
+Add transition.
+
+Polished UI: use backdrop-filter, rounded corners, shadows.
+
+Ensure no network requests. No external fonts? Could use system fonts. Could use Google fonts but that's network request. Avoid. Use system-ui.
+
+Ok.
+
+Make sure HTML is valid.
+
+Provide complete file.
+
+Edge: When mode changes to AI mid-game, reset.
+
+Keyboard: also allow Enter/Space on focused cell.
+
+Implementation code:
+
+document.addEventListener('keydown', e=>{
+ if e.key >= '1' && e.key <= '9'){
+   const idx = parseInt(e.key)-1;
+   if gameActive && board[idx]===''){
+     handleCellClick(idx);
+   }
+ }
+ if e.key === 'r' || e.key === 'R'){ restart }
+})
+
+Add aria live region for status.
+
+Let's produce final answer.
+
+Ensure single code block.
+
+Make sure no extraneous text outside code block.
+
+Output only full file in a single ```html code block.
+
+Proceed.
+</think>
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tic Tac Toe</title>
+<style>
+:root{
+  --bg:#0f172a;
+  --card:#111827ee;
+  --accent:#38bdf8;
+  --accent2:#a78bfa;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --win:#22c55e;
+  --x:#f87171;
+  --o:#60a5fa;
+  --cell:#1e293b;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:radial-gradient(1200px 800px at 10% -10%, #1e3a8a 0%, #0f172a 50%, #020617 100%);
+  color:var(--text);
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,sans-serif;
+}
+.app{
+  width:min(92vw,520px);
+  background:var(--card);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:24px;
+  padding:28px;
+  box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.04);
+  backdrop-filter:blur(12px);
+}
+h1{
+  margin:0 0 12px;
+  font-size:28px;
+  letter-spacing:.3px;
+  text-align:center;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+.topbar{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  margin-bottom:18px;
+}
+.mode{
+  display:flex;
+  gap:8px;
+  align-items:center;
+  background:#0b1220;
+  padding:6px 10px;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.06);
+}
+.mode select{
+  background:transparent;
+  color:var(--text);
+  border:none;
+  font-weight:600;
+}
+.score{
+  display:flex;
+  gap:14px;
+  font-variant-numeric:tabular-nums;
+}
+.score span{opacity:.9}
+.board{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  margin:18px 0 22px;
+}
+.cell{
+  aspect-ratio:1/1;
+  background:linear-gradient(180deg,#1f2937,#111827);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:16px;
+  font-size:48px;
+  font-weight:800;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:.18s transform,.18s background,.18s border-color;
+  user-select:none;
+  position:relative;
+}
+.cell:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.14)}
+.cell:active{transform:translateY(0)}
+.cell.x{color:var(--x)}
+.cell.o{color:var(--o)}
+.cell.winning{
+  border-color:var(--win);
+  box-shadow:0 0 0 3px rgba(34,197,94,.25), inset 0 0 20px rgba(34,197,94,.15);
+  animation:pulse 1.2s ease infinite;
+}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.status{
+  text-align:center;
+  font-size:18px;
+  min-height:28px;
+  margin-bottom:14px;
+  font-weight:600;
+}
+.controls{
+  display:flex;
+  gap:10px;
+  justify-content:center;
+}
+button{
+  appearance:none;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#031018;
+  border:none;
+  padding:12px 18px;
+  border-radius:12px;
+  font-weight:800;
+  cursor:pointer;
+  transition:.18s transform,.18s opacity;
+}
+button:hover{transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+.hint{
+  text-align:center;
+  color:var(--muted);
+  font-size:13px;
+  margin-top:14px;
+}
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-label="Tic Tac Toe">
+  <h1>Tic Tac Toe</h1>
+  <div class="topbar">
+    <div class="mode">
+      <label for="modeSel">Mode:</label>
+      <select id="modeSel">
+        <option value="two">Two Players</option>
+        <option value="ai">Play vs Computer</option>
+      </select>
+    </div>
+    <div class="score" aria-live="polite">
+      <span>X: <b id="sX">0</b></span>
+      <span>O: <b id="sO">0</b></span>
+      <span>D: <b id="sD">0</b></span>
+    </div>
+  </div>
+
+  <div class="status" id="status">X's turn</div>
+
+  <div class="board" id="board" role="grid" aria-label="Tic Tac Toe board">
+    <!-- cells injected by JS -->
+  </div>
+
+  <div class="controls">
+    <button id="restart">Restart Round</button>
+  </div>
+  <div class="hint">Mouse click or keys 1-9. R to restart.</div>
+</div>
+
+<script>
+(() => {
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const modeSel = document.getElementById('modeSel');
+  const restartBtn = document.getElementById('restart');
+  const sX = document.getElementById('sX');
+  const sO = document.getElementById('sO');
+  const sD = document.getElementById('sD');
+
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  let board = Array(9).fill('');
+  let current = 'X';
+  let active = true;
+  let mode = 'two';
+  let scores = {X:0,O:0,D:0};
+  let winningLine = null;
+
+  function createBoard() {
+    boardEl.innerHTML = '';
+    for(let i=0;i<9;i++){
+      const btn = document.createElement('button');
+      btn.className = 'cell';
+      btn.dataset.index = i;
+      btn.setAttribute('role','gridcell');
+      btn.setAttribute('aria-label',`Cell ${i+1}`);
+      btn.addEventListener('click',()=>handleMove(i));
+      boardEl.appendChild(btn);
+    }
+  }
+  createBoard();
+
+  function render(){
+    const cells = boardEl.children;
+    for(let i=0;i<9;i++){
+      const c = cells[i];
+      c.textContent = board[i];
+      c.className = 'cell';
+      if(board[i]) c.classList.add(board[i].toLowerCase());
+      if(winningLine && winningLine.includes(i)) c.classList.add('winning');
+    }
+    sX.textContent = scores.X;
+    sO.textContent = scores.O;
+    sD.textContent = scores.D;
+    if(active){
+      statusEl.textContent = mode==='ai' && current==='O' ? "Computer thinking..." : `${current}'s turn`;
+    }
+  }
+
+  function checkWinner(){
+    for(const line of WIN_LINES){
+      const [a,b,c] = line;
+      if(board[a] && board[a]===board[b] && board[a]===board[c]){
+        return {winner:board[a], line};
+      }
+    }
+    if(board.every(v=>v)) return {winner:null, draw:true};
+    return null;
+  }
+
+  function endRound(result){
+    active = false;
+    if(result.winner){
+      scores[result.winner]++;
+      winningLine = result.line;
+      statusEl.textContent = `${result.winner} wins!`;
+    } else if(result.draw){
+      scores.D++;
+      statusEl.textContent = "Draw!";
+    }
+    render();
+  }
+
+  function makeMove(i,player){
+    if(!active || board[i]) return false;
+    board[i]=player;
+    render();
+    const res = checkWinner();
+    if(res){ endRound(res); return true; }
+    current = current==='X'?'O':'X';
+    if(mode==='ai' && current==='O'){
+      setTimeout(computerMove, 350);
+    } else {
+      render();
+    }
+    return true;
+  }
+
+  function handleMove(i){
+    if(!active || board[i]) return;
+    if(mode==='ai' && current==='O') return;
+    makeMove(i,current);
+  }
+
+  // Minimax for unbeatable O
+  function evaluate(b){
+    const res = checkWinnerForBoard(b);
+    if(res && res.winner==='O') return 10;
+    if(res && res.winner==='X') return -10;
+    return 0;
+  }
+  function checkWinnerForBoard(b){
+    for(const line of WIN_LINES){
+      const [a,b1,c]=line;
+      if(b[a] && b[a]===b[b1] && b[a]===b[c]) return {winner:b[a]};
+    }
+    if(b.every(v=>v)) return {draw:true};
+    return null;
+  }
+  function minimax(b,depth,isMax){
+    const res = checkWinnerForBoard(b);
+    if(res){
+      if(res.winner==='O') return 10 - depth;
+      if(res.winner==='X') return depth - 10;
+      return 0;
+    }
+    if(isMax){
+      let best=-Infinity;
+      for(let i=0;i<9;i++) if(!b[i]){
+        b[i]='O';
+        best=Math.max(best,minimax(b,depth+1,false));
+        b[i]='';
+      }
+      return best;
+    }else{
+      let best=Infinity;
+      for(let i=0;i<9;i++) if(!b[i]){
+        b[i]='X';
+        best=Math.min(best,minimax(b,depth+1,true));
+        b[i]='';
+      }
+      return best;
+    }
+  }
+  function computerMove(){
+    if(!active) return;
+    let bestScore=-Infinity, bestIdx=-1;
+    for(let i=0;i<9;i++) if(!board[i]){
+      board[i]='O';
+      const score=minimax(board,0,false);
+      board[i]='';
+      if(score>bestScore){bestScore=score; bestIdx=i;}
+    }
+    if(bestIdx!==-1) makeMove(bestIdx,'O');
+  }
+
+  function resetBoard(){
+    board = Array(9).fill('');
+    current='X';
+    active=true;
+    winningLine=null;
+    render();
+  }
+
+  restartBtn.addEventListener('click',resetBoard);
+  modeSel.addEventListener('change',e=>{
+    mode=e.target.value;
+    resetBoard();
+  });
+
+  document.addEventListener('keydown',e=>{
+    const k=e.key;
+    if(k>='1' && k<='9'){
+      const idx=parseInt(k)-1;
+      handleMove(idx);
+    }
+    if(k.toLowerCase()==='r') resetBoard();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
+```
+
+Prediction Stats:
+  Stop Reason: eosFound
+  Tokens/Second: 24.08
+  Time to First Token: 1.043s
+  Prompt Tokens: 152
+  Predicted Tokens: 4290
+  Total Tokens: 4442

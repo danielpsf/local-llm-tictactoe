@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tic Tac Toe</title>
+<style>
+:root{
+  --bg:#0f172a;
+  --card:#111827ee;
+  --accent:#38bdf8;
+  --accent2:#a78bfa;
+  --text:#e2e8f0;
+  --muted:#94a3b8;
+  --win:#22c55e;
+  --x:#f87171;
+  --o:#60a5fa;
+  --cell:#1e293b;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:radial-gradient(1200px 800px at 10% -10%, #1e3a8a 0%, #0f172a 50%, #020617 100%);
+  color:var(--text);
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,sans-serif;
+}
+.app{
+  width:min(92vw,520px);
+  background:var(--card);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:24px;
+  padding:28px;
+  box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.04);
+  backdrop-filter:blur(12px);
+}
+h1{
+  margin:0 0 12px;
+  font-size:28px;
+  letter-spacing:.3px;
+  text-align:center;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+}
+.topbar{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  margin-bottom:18px;
+}
+.mode{
+  display:flex;
+  gap:8px;
+  align-items:center;
+  background:#0b1220;
+  padding:6px 10px;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.06);
+}
+.mode select{
+  background:transparent;
+  color:var(--text);
+  border:none;
+  font-weight:600;
+}
+.score{
+  display:flex;
+  gap:14px;
+  font-variant-numeric:tabular-nums;
+}
+.score span{opacity:.9}
+.board{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  margin:18px 0 22px;
+}
+.cell{
+  aspect-ratio:1/1;
+  background:linear-gradient(180deg,#1f2937,#111827);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:16px;
+  font-size:48px;
+  font-weight:800;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:.18s transform,.18s background,.18s border-color;
+  user-select:none;
+  position:relative;
+}
+.cell:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.14)}
+.cell:active{transform:translateY(0)}
+.cell.x{color:var(--x)}
+.cell.o{color:var(--o)}
+.cell.winning{
+  border-color:var(--win);
+  box-shadow:0 0 0 3px rgba(34,197,94,.25), inset 0 0 20px rgba(34,197,94,.15);
+  animation:pulse 1.2s ease infinite;
+}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.status{
+  text-align:center;
+  font-size:18px;
+  min-height:28px;
+  margin-bottom:14px;
+  font-weight:600;
+}
+.controls{
+  display:flex;
+  gap:10px;
+  justify-content:center;
+}
+button{
+  appearance:none;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#031018;
+  border:none;
+  padding:12px 18px;
+  border-radius:12px;
+  font-weight:800;
+  cursor:pointer;
+  transition:.18s transform,.18s opacity;
+}
+button:hover{transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+.hint{
+  text-align:center;
+  color:var(--muted);
+  font-size:13px;
+  margin-top:14px;
+}
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-label="Tic Tac Toe">
+  <h1>Tic Tac Toe</h1>
+  <div class="topbar">
+    <div class="mode">
+      <label for="modeSel">Mode:</label>
+      <select id="modeSel">
+        <option value="two">Two Players</option>
+        <option value="ai">Play vs Computer</option>
+      </select>
+    </div>
+    <div class="score" aria-live="polite">
+      <span>X: <b id="sX">0</b></span>
+      <span>O: <b id="sO">0</b></span>
+      <span>D: <b id="sD">0</b></span>
+    </div>
+  </div>
+
+  <div class="status" id="status">X's turn</div>
+
+  <div class="board" id="board" role="grid" aria-label="Tic Tac Toe board">
+    <!-- cells injected by JS -->
+  </div>
+
+  <div class="controls">
+    <button id="restart">Restart Round</button>
+  </div>
+  <div class="hint">Mouse click or keys 1-9. R to restart.</div>
+</div>
+
+<script>
+(() => {
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const modeSel = document.getElementById('modeSel');
+  const restartBtn = document.getElementById('restart');
+  const sX = document.getElementById('sX');
+  const sO = document.getElementById('sO');
+  const sD = document.getElementById('sD');
+
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  let board = Array(9).fill('');
+  let current = 'X';
+  let active = true;
+  let mode = 'two';
+  let scores = {X:0,O:0,D:0};
+  let winningLine = null;
+
+  function createBoard() {
+    boardEl.innerHTML = '';
+    for(let i=0;i<9;i++){
+      const btn = document.createElement('button');
+      btn.className = 'cell';
+      btn.dataset.index = i;
+      btn.setAttribute('role','gridcell');
+      btn.setAttribute('aria-label',`Cell ${i+1}`);
+      btn.addEventListener('click',()=>handleMove(i));
+      boardEl.appendChild(btn);
+    }
+  }
+  createBoard();
+
+  function render(){
+    const cells = boardEl.children;
+    for(let i=0;i<9;i++){
+      const c = cells[i];
+      c.textContent = board[i];
+      c.className = 'cell';
+      if(board[i]) c.classList.add(board[i].toLowerCase());
+      if(winningLine && winningLine.includes(i)) c.classList.add('winning');
+    }
+    sX.textContent = scores.X;
+    sO.textContent = scores.O;
+    sD.textContent = scores.D;
+    if(active){
+      statusEl.textContent = mode==='ai' && current==='O' ? "Computer thinking..." : `${current}'s turn`;
+    }
+  }
+
+  function checkWinner(){
+    for(const line of WIN_LINES){
+      const [a,b,c] = line;
+      if(board[a] && board[a]===board[b] && board[a]===board[c]){
+        return {winner:board[a], line};
+      }
+    }
+    if(board.every(v=>v)) return {winner:null, draw:true};
+    return null;
+  }
+
+  function endRound(result){
+    active = false;
+    if(result.winner){
+      scores[result.winner]++;
+      winningLine = result.line;
+      statusEl.textContent = `${result.winner} wins!`;
+    } else if(result.draw){
+      scores.D++;
+      statusEl.textContent = "Draw!";
+    }
+    render();
+  }
+
+  function makeMove(i,player){
+    if(!active || board[i]) return false;
+    board[i]=player;
+    render();
+    const res = checkWinner();
+    if(res){ endRound(res); return true; }
+    current = current==='X'?'O':'X';
+    if(mode==='ai' && current==='O'){
+      setTimeout(computerMove, 350);
+    } else {
+      render();
+    }
+    return true;
+  }
+
+  function handleMove(i){
+    if(!active || board[i]) return;
+    if(mode==='ai' && current==='O') return;
+    makeMove(i,current);
+  }
+
+  // Minimax for unbeatable O
+  function evaluate(b){
+    const res = checkWinnerForBoard(b);
+    if(res && res.winner==='O') return 10;
+    if(res && res.winner==='X') return -10;
+    return 0;
+  }
+  function checkWinnerForBoard(b){
+    for(const line of WIN_LINES){
+      const [a,b1,c]=line;
+      if(b[a] && b[a]===b[b1] && b[a]===b[c]) return {winner:b[a]};
+    }
+    if(b.every(v=>v)) return {draw:true};
+    return null;
+  }
+  function minimax(b,depth,isMax){
+    const res = checkWinnerForBoard(b);
+    if(res){
+      if(res.winner==='O') return 10 - depth;
+      if(res.winner==='X') return depth - 10;
+      return 0;
+    }
+    if(isMax){
+      let best=-Infinity;
+      for(let i=0;i<9;i++) if(!b[i]){
+        b[i]='O';
+        best=Math.max(best,minimax(b,depth+1,false));
+        b[i]='';
+      }
+      return best;
+    }else{
+      let best=Infinity;
+      for(let i=0;i<9;i++) if(!b[i]){
+        b[i]='X';
+        best=Math.min(best,minimax(b,depth+1,true));
+        b[i]='';
+      }
+      return best;
+    }
+  }
+  function computerMove(){
+    if(!active) return;
+    let bestScore=-Infinity, bestIdx=-1;
+    for(let i=0;i<9;i++) if(!board[i]){
+      board[i]='O';
+      const score=minimax(board,0,false);
+      board[i]='';
+      if(score>bestScore){bestScore=score; bestIdx=i;}
+    }
+    if(bestIdx!==-1) makeMove(bestIdx,'O');
+  }
+
+  function resetBoard(){
+    board = Array(9).fill('');
+    current='X';
+    active=true;
+    winningLine=null;
+    render();
+  }
+
+  restartBtn.addEventListener('click',resetBoard);
+  modeSel.addEventListener('change',e=>{
+    mode=e.target.value;
+    resetBoard();
+  });
+
+  document.addEventListener('keydown',e=>{
+    const k=e.key;
+    if(k>='1' && k<='9'){
+      const idx=parseInt(k)-1;
+      handleMove(idx);
+    }
+    if(k.toLowerCase()==='r') resetBoard();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

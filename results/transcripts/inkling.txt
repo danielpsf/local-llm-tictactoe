@@ -1,0 +1,1246 @@
+
+The user wants a complete tic-tac-toe game as one self-contained HTML file with inline CSS/JS, no external libraries. Requirements:
+- 3x3 board playable by mouse and keyboard
+- Two modes: two players on same device, and vs computer (computer must never lose) — meaning unbeatable AI (minimax)
+- Show whose turn it is
+- Detect wins and draws
+- Highlight winning line
+- Score tally across rounds
+- Restart button
+
+Output only the full file in a single ```html code block. So no extra prose? "Output only the full file in a single html code block." I should output just the code block, maybe nothing else. Let me build it carefully.
+
+Design: polished UI — gradient background, glassmorphism card, nice typography (system fonts), animations for marks, winning line highlight via SVG overlay or CSS pseudo-element. Keyboard accessibility: cells as buttons with focus, arrow key navigation, Enter/Space to place mark. Mode toggle buttons. Score tally X / O / Draws. Restart button resets board but keeps score? "keep a score tally across rounds; a restart button" — restart could reset the current round or everything. I'll make "New Round" and maybe "Reset Scores". Requirement says a restart button — I'll include one that starts a new round, plus a small reset scores option. Keep it simple: Restart button resets board for a new round (keeping score), and a separate "Reset Score" link/button.
+
+Computer must never lose: minimax with perfect play; when winning move exists take it, else block opponent's win, else center, then corners, etc. Standard unbeatable AI. In two-player mode no AI.
+
+Keyboard: cells are <button> elements, focusable. Arrow keys move focus between cells (roving tabindex or just let Tab work). Enter/Space activates button — native for buttons. Also keyboard shortcuts: "1".."9" to place? Could add. Mode selection via buttons too.
+
+Winning line highlight: draw an SVG line across the winning row/col/diagonal over the board, animated stroke-dashoffset. Compute coordinates based on cell positions — easier: overlay a div with three cells highlighted plus an SVG line. I'll do an absolutely positioned SVG inside the board container; compute line endpoints from cell centers using getBoundingClientRect relative to board, recompute on resize/win. Simpler robust approach: highlight winning cells (class .win) and draw line via CSS transform? An SVG with viewBox 0 0 300 300 and preserveAspectRatio="none" could work if board is square — use percentage coordinates: lines at x = 16.67%, 50%, 83.33% etc. With vector-effect non-scaling stroke. That's clean: SVG viewBox="0 0 100 100" preserveAspectRatio="none", line from (x1,y1) to (x2,y2) with stroke width in... stroke would be distorted by non-uniform scaling; board is square so uniform. Use vector-effect="non-scaling-stroke" and percentage coordinates — actually viewBox 0 0 100 100 with preserveAspectRatio none on a square container = fine.
+
+Winning lines:
+Rows: (16.67,16.67)-(83.33,16.67) etc. Columns similar. Diagonals: (16.67,16.67)-(83.33,83.33) and (83.33,16.67)-(16.67,83.33).
+
+Turn indicator: "X's turn" / "O's turn" / "Computer thinking…" etc. In vs computer mode, player is X? Let's let player be X by default; maybe allow choosing side? Keep simple: in computer mode, you are X (first). Actually to make it interesting, could alternate who starts each round — nice touch: starting player alternates per round. That adds complexity but fine. Simpler: always X first; in vs-computer mode player is X and goes first. Fine.
+
+Score tally: wins for Player X / Player O (or "You"/"Computer"), draws. Persist across rounds within session (maybe localStorage? No network requests — localStorage is fine but could fail in sandbox; wrap in try/catch or just keep in memory). Keep in-memory to be safe.
+
+Animations: mark pop-in with scale animation, cell hover glow, win cells pulse, line draw animation. Confetti? Maybe subtle. Keep polished but not overboard.
+
+Sounds? No external assets; could use WebAudio beeps — optional, adds polish. Small click/win sounds via AudioContext. That's allowed (no network). I'll add tiny sound effects with a mute toggle maybe. Keep it modest: simple oscillator blips, guarded by try/catch and user-gesture requirement (AudioContext resume on first interaction). Add a sound toggle button.
+
+Let me write the code.
+
+Structure:
+- header: title "Tic Tac Toe" with gradient text
+- mode selector: two buttons "Two Players" / "vs Computer" — segmented control
+- status bar: turn indicator + round number
+- board (3x3 grid of buttons), SVG overlay for win line
+- scoreboard: three cards X wins, Draws, O wins (labels change in computer mode to You/Computer? Keep labels dynamic: "You" vs "CPU" or "Player X"/"Player O"). I'll make labels update based on mode.
+- controls: New Round / Restart button, Reset Scores, Sound toggle
+
+Keyboard details:
+- Cells are buttons; Tab moves through them naturally. Arrow keys move focus (implement keydown handler on board). Enter/Space triggers click natively. Also number keys 1-9 place mark when board focused? Add global keydown for digits — but careful not to interfere with mode buttons. Only handle digits when target is body or cell. Fine: if e.target is a button in the grid, arrow navigation; digit keys anywhere (except inputs) place on that cell index.
+
+AI logic:
+function bestMove(board, aiMark, humanMark) — minimax returning {index, score}. Standard scoring: win for AI = 10 - depth etc. For unbeatable: if any winning move exists take it; else block; else center/corners. Minimax handles all that.
+
+Game state:
+state = { mode: 'pvp' | 'cpu', board: Array(9).fill(null), current: 'X', scores: {X:0,O:0,draws:0}, round: 1, over: false }
+
+On cell click (if not over and it's the right turn / in pvp any time): place mark, check win/draw; if cpu mode and current is O (computer), schedule AI move with small delay for realism.
+
+Win detection: lines array of [a,b,c] indices.
+
+Highlight winning line: add class to cells, draw SVG line with animation. Also status text "X wins!" etc. Draw → "It's a draw". Then after short delay? Keep board visible; user clicks New Round (or auto-prompt). Maybe show a small overlay banner on the board with result and "Next round" button. Nice: result overlay appears over board with winner text and a "Play again" button. Also keep restart button below.
+
+Restart button behavior: resets current round (clears board, keeps scores) — label "New Round"? Requirement says "a restart button" — I'll have primary button "Restart Game" that clears the board AND... hmm. Let me interpret: Restart = start a fresh game (reset scores too)? Safer to provide both clearly labeled:
+- Primary: "New Round" (clears board, keeps score)
+- Secondary: "Reset Scores" / or one restart button that resets everything and a new round auto.
+
+Requirement literally: "keep a score tally across rounds; a restart button." So restart likely starts a new game/round. I'll do primary "Restart Round" (new board, keep scores) and small text-button "Reset all scores". That covers it. Also after win overlay has "Next Round" button.
+
+Turn indicator: big pill showing current mark with colored dot; in cpu mode when computer thinking show "Computer is thinking…". Disable cells during AI turn (pointer-events none / aria-disabled).
+
+Accessibility: role="grid"? Buttons inside grid container with aria-labels like "Cell 1, empty". Update aria-label on state change. Status has aria-live="polite". Good polish.
+
+Styling: dark theme gradient background (deep indigo/violet), glass card, neon accents — X in cyan, O in pink/orange. Fonts: system stack with fallback; maybe use "Segoe UI" etc. No external fonts (no network requests allowed). Use letter-spacing for title.
+
+Mark rendering: draw X and O as SVG inside button? Or text glyphs styled. Text glyphs with big bold font look fine, but custom SVG strokes look more polished. I'll render marks via inline SVG paths drawn with stroke animation (stroke-dasharray). X: two lines; O: circle. Animate on placement.
+
+Implementation of mark SVG:
+function markSVG(mark) returns svg string: for X, <path d="M20 20 L80 80 M80 20 L20 80"> with viewBox 0 0 100 100; stroke currentColor, stroke-width 10, linecap round. For O, <circle cx=50 cy=50 r=32> fill none stroke width 10. Animate via CSS class .mark path/circle { stroke-dasharray: ...; animation draw }. Simpler: use scale+fade pop animation on the whole SVG — reliable and looks good. I'll do pop + slight rotate for X, scale for O.
+
+Win line overlay: <svg class="win-line" viewBox="0 0 100 100" preserveAspectRatio="none"><line .../></svg> absolutely positioned over board with pointer-events none. Animate stroke-dashoffset via CSS keyframes; set pathLength=1 and dasharray 1, dashoffset from 1 to 0.
+
+Cell size: board width min(90vw, 420px), aspect-ratio 1. Grid gap ~10px. Cells rounded corners, subtle inner shadow, hover lift. Win cells get glowing background in winner color.
+
+Scoreboard cards with big numbers and labels; X card cyan accent, O pink, draws gray/green? Draws neutral.
+
+Mode toggle: segmented control with two buttons, aria-pressed. Switching mode mid-game resets board (confirm not needed) — reset round but keep scores? Scores are per-mode really; switching modes should probably reset scores too since labels change meaning. I'll reset scores on mode switch and note it subtly. Actually simpler: switching mode starts a fresh game (scores reset, round=1). That's clean and predictable.
+
+Round counter display "Round N".
+
+Sound: WebAudio; functions playTone(freq, dur, type). Sounds: place (short blip), win (little arpeggio), draw (low tone), click on mode switch. Guard AudioContext creation lazily on first user gesture. Mute toggle button with speaker icon (text/emoji? avoid emojis — use SVG or text "Sound: On"). Use simple text/SVG icon. I'll do a small SVG speaker icon toggling class.
+
+Let me also handle keyboard shortcuts for mode buttons and restart via Enter natively. Digit keys: keydown on document; if e.key in '1'..'9' and not typing (no inputs anyway), place mark at index — but only when it's a valid turn (pvp anytime; cpu mode only player's turn). Also ignore if game over? If over, digits could start new round? No—ignore or trigger restart? Keep: ignored when over.
+
+Arrow-key navigation: on board keydown, Arrow keys compute current focused cell index, move to next in direction (clamped or wrapped — wrap is nice), focus that button. Home/End too maybe. Implement simply with clamping.
+
+Focus management after AI move: keep focus where it was; if player clicked a cell and game continues, fine. After round ends, focus the "Next Round" overlay button? Good for keyboard users. Yes — on win/draw, focus result overlay's primary button (or status). I'll focus the New Round button in overlay.
+
+Edge: In cpu mode, player is X always; computer O second. If board full and no winner → draw. Also handle "computer must never lose": minimax with depth-based scoring ensures win/block/draw optimally. Good enough — it will never lose (it may draw when forced).
+
+Minimax implementation:
+function evaluate(board, aiMark){ ... } Standard:
+const lines = [...]; 
+function winnerOf(b){ for line of lines if all same and not null return that mark; return null }
+function minimax(b, isMax, depth){ const w = winnerOf(b); if (w === aiMark) return 10 - depth; if (w === humanMark) return depth - 10; if full → 0; ...}
+
+Since AI is O and player X: aiMark='O'. For pvp mode no minimax needed.
+
+AI move selection: iterate empty cells, pick best score with small random tie-break among equal scores? Tie-breaking randomly could make it suboptimal in draw situations but never loses — fine, still unbeatable (all optimal moves keep at least a draw). Actually to be safe "never lose" means: if winning move exists take it; else block; else any non-losing move. Minimax with random tiebreak among equal scores preserves optimality since all tied moves have same minimax value — yes, never loses. Good.
+
+Delay AI move ~450ms for feel; show "thinking" status; disable board during that time (set state.busy). Also guard against double-clicks: ignore clicks when busy or over.
+
+Score tally labels: pvp → "Player X" / "Draws" / "Player O"; cpu → "You (X)" / "Draws" / "Computer (O)". Update on mode change and render.
+
+Status text examples:
+- pvp: "Player X's turn", "Player O's turn"
+- cpu player turn: "Your move — place X"; thinking: "Computer is thinking…"
+- win: "X wins!" / "You win!" / "Computer wins!" (pvp: "Player X wins!")
+- draw: "It's a draw."
+
+Result overlay: absolutely positioned over board, backdrop blur, shows result text + subtext + button "Next Round". Hidden by default. Also keep it accessible with role="dialog"? Keep simple: div with aria-live maybe; focus the button on show.
+
+Restart/New round flow: clearBoard() → state reset for board, current = 'X' (or alternate starter each round — nice touch: alternate starting player per round in pvp mode; in cpu mode keep X=player first? Alternating starters complicates AI side assignment since computer is O. Keep fixed: X starts every round). Round increments on new round.
+
+Reset scores button: resets scores and round to 1, clears board. Label "Reset Scores".
+
+Now write the HTML/CSS/JS carefully. Also ensure no external requests — all inline. No emojis in UI (use SVG icons / text). Title with gradient.
+
+Let me draft CSS variables:
+--bg1 #0f1226, --bg2 #1b1035; accent cyan #22d3ee, pink #fb7185 or #f472b6; card rgba(255,255,255,.06) with border rgba(255,255,255,.12), backdrop-filter blur.
+
+Board cells: background rgba(255,255,255,.05); hover: rgba(255,255,255,.1) + translateY(-2px); focus-visible outline 3px solid cyan offset 2px. Win cell: background gradient of winner color at low alpha + box-shadow glow.
+
+Marks colors: X → #22d3ee (cyan) with drop-shadow glow; O → #fb7185 (rose). 
+
+Win line stroke: white or winner color, width ~6 in viewBox units? With preserveAspectRatio none and square container, stroke-width 4 fine; add filter drop-shadow.
+
+Scoreboard: three cards grid; number big bold; label small uppercase letterspaced. Winner card gets subtle glow when that side won last round? Could highlight based on last result — nice touch: .score-card.active { border-color winner color }. I'll add class to the winning side's card after a win, cleared on new round.
+
+Buttons: primary gradient (cyan→violet) pill; secondary ghost outline. Segmented control container with two buttons; active has filled background.
+
+Responsive: max-width 480px card centered; board min(88vw, 400px).
+
+Now the JS in detail:
+
+const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+state = { mode:'cpu'? default 'pvp' or 'cpu'? Default to vs computer maybe more fun. Requirement lists pvp first; default 'pvp' is fine but cpu showcases AI. I'll default to 'cpu' since "computer must never lose" is a key feature — either fine. Choose 'cpu' as default? Hmm, two-player same device is the classic. Default 'pvp'... The user likely wants to test vs computer. I'll default to 'cpu' (You vs Computer) — showcases unbeatable AI immediately. Fine.
+
+state = { mode:'cpu', board:Array(9).fill(null), current:'X', scores:{X:0,O:0,draws:0}, round:1, over:false, busy:false };
+
+render() updates: cells (mark svg or empty, classes win/disabled), status text, score numbers, labels, overlay visibility, aria-labels.
+
+placeMark(i):
+ if state.over || state.busy return; const cell = board[i]; if cell return;
+ // turn guard for cpu mode: only player (X) may place when current==='X' and not busy — in pvp any empty cell allowed on either turn? In pvp, both players share device; allow placing whenever it's a valid turn — but there's no enforcement of whose turn beyond alternating. Enforce alternation: only the current player can place (in pvp too). That enforces turns properly. So guard: if cell occupied return; also require !state.over && !state.busy.
+ board[i]=current; playSound('place'); render(); checkEnd();
+
+checkEnd(): w = winnerOf(board); full = every non-null;
+ if w: over=true; scores[w]++; highlight line (find winning line index set), status "X wins!" etc.; playSound win; show overlay with result; focus overlay button.
+ else if full: over=true; draws++; status draw; sound draw; overlay.
+ else: current = other(current); render(); if mode==='cpu' && current==='O' → busy=true, status thinking, setTimeout(aiMove, 500).
+
+Wait — in cpu mode player is X and computer O. If we alternate starter... keep fixed X first. Good.
+
+aiMove(): const move = bestMove(board, 'O', 'X'); board[move]='O'; busy=false; playSound place; render(); checkEnd() — but checkEnd sets current back to X and re-renders; fine. Careful: checkEnd when not over sets current = other → 'X', good.
+
+bestMove(b, ai, human):
+ let bestScore = -Infinity, moves=[];
+ for i empty: b[i]=ai; s = minimax(b, false? ...) — implement recursive with isMaximizing flag relative to aiMark. Simpler standard: 
+ function score(board, depth, maximizing){ const w = winnerOf(board); if (w===ai) return 10-depth; if (w===human) return depth-10; if full return 0; let best = maximizing? -Inf : +Inf; for each empty: board[i]=maximizing? ai: human; s=score(board, depth+1, !maximizing); ... restore. }
+ Then pick max over first-level moves with random tiebreak.
+
+Winning line highlight coordinates map by line index:
+lines order as above; compute endpoints:
+row r (0..2): y = 16.67 + r*33.33, x from 16.67 to 83.33 → but nicer extend slightly beyond cells? Keep within cell centers.
+col c: x = ..., y range.
+diag main: (16.67,16.67)-(83.33,83.33); anti: (83.33,16.67)-(16.67,83.33).
+
+I'll store line coords alongside lines array: const LINES = [ {cells:[0,1,2], x1:16.7,y1:16.7,x2:83.3,y2:16.7}, ... ].
+
+SVG line element with pathLength="1" stroke-dasharray="1" stroke-dashoffset animated from 1→0 via CSS class .draw { animation: drawLine .5s ease forwards } keyframes to dashoffset 0. Set x1..y2 attributes in JS, remove/re-add class to retrigger (void offsetWidth trick).
+
+Cell win highlight: add .win to the three cells; winner color via CSS var --winner set on board element style property.
+
+Sounds with WebAudio:
+let audioCtx=null; function ensureAudio(){ if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)() }catch(e){} } if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); }
+function tone(freq, dur=0.12, type='sine', gain=0.15, when=0){ if(muted||!audioCtx) return; const t = audioCtx.currentTime + when; osc... envelope exp decay. }
+place: tone(520, .08, 'triangle'); win: tones [523,659,784] spaced .12; draw: tone(220,.25,'sine'); click: tone(700,.05,'square',0.06).
+
+Mute toggle button updates `muted` and icon/text. Persist in-memory only.
+
+Keyboard handlers:
+boardEl.addEventListener('keydown', e => { const idx = focusedIndex(); if arrow keys → move focus (wrap or clamp); preventDefault; });
+document keydown for digits 1..9: if state over return? If overlay shown and digit pressed — ignore. Also ensure not when mode buttons focused? Digits don't conflict with buttons, fine to place mark regardless of focus target as long as game active and it's player turn (pvp anytime). But in cpu mode only allow digits on player's turn; else ignore.
+
+Also 'r' key for new round? Could add: pressing "n" starts new round when over or always? Keep minimal but nice: Enter/Space natively click buttons. Add shortcut hint text under board: "Use arrow keys + Enter, or press 1–9". Good.
+
+Mode switching: setMode(m){ state.mode=m; resetGame(); update segmented aria-pressed; }
+resetGame(){ scores zero? On mode switch yes reset scores & round; on New Round keep scores increment round.}
+
+New Round button (primary, below board or in overlay): startRound(){ board fill null; over=false; busy=false; current='X'; render(); focus first cell? maybe not steal focus — but for keyboard users after win, focusing the new-round button is good. In overlay we auto-focus Next Round on show; clicking it starts round and then focus... move focus to board container or status. I'll focus the first empty cell (cell 0) after starting a round via keyboard? That could be jarring for mouse users — only focus if last interaction was keyboard (track keydown flag). Simpler: don't steal focus except when overlay shown (focus its button) and after clicking Next Round, focus board container with tabindex=-1 so arrow keys work... Arrow navigation needs a focused cell; focusing board container means no cell focused — handle: if no cell focused and arrow pressed, focus center or first empty. I'll implement that fallback in keydown handler (focusedIndex returns -1 → default to index 4). Good enough.
+
+Reset Scores button: scores zeroed, round=1, startRound() keeping mode; status update.
+
+Score labels & values render each time.
+
+Status pill with colored dot: dot color = current mark color (cyan X / rose O) or gray when over/thinking? Thinking shows pulsing dots animation "Computer is thinking". I'll add class .thinking to status for animated ellipsis via CSS ::after content steps — simpler: three spans bouncing. Keep simple text with pulse animation on pill border.
+
+Overlay markup inside board wrapper:
+<div id="overlay" class="overlay hidden"> <div class="overlay-card"> <p id="resultTitle">X wins!</p> <p id="resultSub">Round 3 · Player X takes the round</p> <button id="nextBtn" class="btn primary">Next Round</button> </div></div>
+Hidden via .hidden { opacity:0; pointer-events:none }.
+
+Also show small "Draws" handling in overlay subtext.
+
+Score tally across rounds — yes persisted in state until reset.
+
+Now, the win line SVG must be inside board wrapper with same size as grid (including gaps). Board wrapper position relative; grid fills it; svg absolute inset 0 width/height 100%. viewBox "0 0 100 100" preserveAspectRatio="none" — but stroke distortion: container is square so fine.
+
+Cell coordinates for lines with gap: cells centers at (i%3)*33.333+16.667 percent of grid area; since gaps small, approximate using percentages of full board — good enough visually. Actually to be precise, compute from actual cell positions on win: getBoundingClientRect of the three winning cells relative to wrapper, take first and last centers → set line coords in pixel space with viewBox matching pixel size? Simpler robust: use percentage approach; gaps ~10px over 400px board — negligible. Use percentages.
+
+Let me now also add subtle background decorations: radial gradients, maybe floating blurred blobs via CSS (no JS). Keep tasteful.
+
+Title header with small subtitle "Unbeatable AI · Two-player local". 
+
+Footer hint text about keyboard controls.
+
+Write the code now. Also ensure aria-live status region and role="status". Cells: <button class="cell" data-i="0" aria-label="Cell 1, empty"></button>. Update labels in render: "Cell N, X" etc.
+
+Prevent text selection on rapid clicks: user-select none on board.
+
+Double-check minimax correctness and no infinite recursion — fine for tic tac toe.
+
+Edge: In cpu mode when player wins or draws, overlay shows; Next Round resets with current='X' (player first again). Good.
+
+Also add "who starts" indicator? Not needed since fixed X start.
+
+Let me write final code. Keep it tidy and complete. Also ensure the file works without any console errors when AudioContext unavailable — guarded.
+
+One more: keyboard digit placement in cpu mode should only work on player's turn; also ignore digits while busy (thinking) or over. In pvp, allow whenever not over/busy.
+
+Arrow navigation wrap-around: compute row=Math.floor(i/3), col=i%3; ArrowRight → col+1 if <2 else stay? Wrapping feels better: col = (col+1)%3 etc. Row similarly. Focus new cell. preventDefault to avoid scrolling.
+
+Also Home/End keys jump to first/last cell. Add PageUp/Down? skip.
+
+Now write it. Also include meta viewport, title, favicon via data URI? Could add inline SVG favicon data URI — allowed (no network). Small touch: <link rel="icon" href="data:image/svg+xml,..."> with a simple X mark. Keep short.
+
+Let me write the full file mentally then output.
+
+CSS details:
+
+* { box-sizing:border-box; margin:0 }
+body { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; font-family: ui-sans-serif, system stack; background: radial gradients + base #0b0e1d; color:#e8eaf6 }
+.bg blobs: body::before/::after fixed blurred circles.
+
+.app { width:min(480px,100%); ... } maybe two-column on wide? Keep single column centered — clean.
+
+header h1 gradient text (cyan→violet→rose) font-size clamp(2rem,6vw,2.75rem) letter-spacing -0.02em.
+subtitle small muted.
+
+segmented control: display:flex; background rgba(255,255,255,.06); border radius 999px; padding 4px; gap 4px; buttons flex:1 pill transparent; active: gradient bg (cyan→violet?) with dark text #0b0e1d bold.
+
+status pill: centered, margin-top 18px; display inline-flex align center gap 10px; background rgba(255,255,255,.06); border 1px solid rgba(255,255,255,.12); padding 10px 18px; radius 999px; font-weight 600. Dot: width 12 height 12 radius 50% background var(--turn-color,#94a3b8) with glow box-shadow; transition background .2s.
+
+board wrapper margin-top 16px position relative; board grid display grid; grid-template-columns repeat(3,1fr); gap 10px; aspect-ratio 1; width 100%.
+cell: border none; radius 18px; background rgba(255,255,255,.05); border 1px solid rgba(255,255,255,.08); cursor pointer; display flex center; transition transform .15s, background .2s, box-shadow .2s; position relative; padding 0.
+cell:hover:not(:disabled) { background rgba(255,255,255,.1); transform translateY(-2px) }
+cell:focus-visible { outline 3px solid #22d3ee; outline-offset 2px }
+cell:disabled { cursor default } — but disabled buttons aren't focusable! That breaks keyboard nav for filled cells... Better not use disabled attribute; instead aria-disabled and class .locked, keep focusable? Filled cells shouldn't be clickable but can remain focusable (aria-disabled="true"). Keyboard users may want to see marks — fine. So no :disabled styling except cursor default via class.
+
+cell.filled { cursor:default }
+cell .mark { width:62%; height:62%; animation pop .28s cubic-bezier(.2,1.4,.4,1) both }
+@keyframes pop { from { transform: scale(.3) rotate(-8deg); opacity 0 } to {...} }
+
+cell.win { background: color-mix? avoid color-mix for compat — use rgba via CSS var --winner-rgb set inline on board wrapper, e.g. style="--wrgb:34,211,238" then cell.win{ background: rgba(var(--wrgb), .18); box-shadow: inset 0 0 0 2px rgba(var(--wrgb),.55), 0 0 24px rgba(var(--wrgb),.35) } }
+
+win line svg absolute inset 0 pointer-events none z-index 5; line stroke var? set stroke via JS to winner color hex; stroke-width 6 (viewBox units with preserveAspectRatio none on square = fine); stroke-linecap round; filter drop-shadow(0 0 6px currentColor) — use style="color:..." and stroke:currentColor.
+
+scoreboard: display grid; grid-template-columns repeat(3,1fr); gap 10px; margin-top 16px.
+card { background rgba(255,255,255,.05); border 1px solid rgba(255,255,255,.09); radius 14px; padding 12px 8px; text-align center }
+card .num { font-size 1.6rem; font-weight 800 }
+card .lbl { font-size .68rem; uppercase letterspacing .08em; color #9aa3c0; margin-top 2px }
+card.x accent border-top? Add top accent bar via ::before? Simpler: card[data-side="X"] .num{color cyan} etc. draws num gray/green.
+
+controls row: display flex gap 10px justify center margin-top 16px; primary button gradient (linear 135deg #22d3ee,#818cf8) color #0b0e1d font-weight 700 padding 12px 22px radius 999px border none cursor pointer box-shadow glow; hover translateY(-1px) brightness.
+ghost button: transparent border rgba(255,255,255,.2) color #cbd2ea padding same smaller.
+
+hint text center small muted margin-top 12px.
+
+overlay: absolute inset -6px? Cover board wrapper fully; display flex center; background rgba(10,12,26,.55) backdrop blur 6px; radius 20px; transition opacity .25s; z-index 10.
+hidden class opacity 0 pointer-events none.
+overlay card text-align center padding 24px; resultTitle font-size clamp(1.4rem,5vw,2rem) weight 800 gradient? plain white with winner color glow via var --wrgb text-shadow. sub small muted margin 8px 0 16px.
+
+Sound toggle: place in header row right side — a small ghost icon button top-right of app card. Use SVG speaker; when muted show slash line. Implement two paths toggled by class. Simpler: text button "Sound on/off"? Icon nicer. I'll do inline SVG with <line> for mute shown via CSS .muted .mute-line{display:block} etc.
+
+Header layout: flex space-between align center; left title block, right sound button.
+
+Now JS render function details:
+
+function render(){
+ cells.forEach((btn,i)=>{ const v=state.board[i]; btn.innerHTML = v? markSVG(v) : ''; btn.classList.toggle('filled', !!v); btn.setAttribute('aria-label', `Cell ${i+1}${v? ', '+v:''}` + (state.over && winSet.has(i) ? ', winning cell' : '')); btn.classList.toggle('win', state.over && winLineCells.includes(i)); });
+ statusEl update text & dot color: if over → result text (set separately? keep in render via stored lastResult string) — simpler: compute status inside checkEnd and store state.statusText/state.turnColor, render uses it. Let me manage status explicitly: setStatus(text,color) helper storing to vars; render reads.
+ scores update; labels per mode; round label "Round N" in subtitle or near controls — put small text under scoreboard? Put round indicator inside header subtitle line: `Round ${state.round} · ${modeLabel}`. Good.
+
+Win handling stores state.winCells = [a,b,c] and winner mark; render uses it for highlight + svg line (set attributes once in checkEnd rather than every render — but re-render on new round clears). I'll set SVG attrs in checkEnd directly and clear in startRound.
+
+markSVG(v): v==='X' ? `<svg class="mark x" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 24 L76 76 M76 24 L24 76" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/></svg>` : `<svg class="mark o" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" stroke-width="11"/></svg>`
+CSS: .mark.x{color:#22d3ee; filter:drop-shadow(0 0 6px rgba(34,211,238,.55))} .mark.o{color:#fb7185; ...}
+
+Status dot color var set on status pill style property --turn-color.
+
+checkEnd():
+ const w = winnerOf(state.board);
+ if (w) { state.over=true; state.scores[w]++; winCells = LINES.find(l=> l.cells.every(i=>state.board[i]===w)).cells; drawWinLine(winCells, w); setStatus(`${labelFor(w)} wins!`, colorOf(w)); playSound win; showOverlay(...) }
+ else if (full) { state.over=true; scores.draws++; setStatus('It’s a draw', '#94a3b8'); sound draw; showOverlay('Draw', ...) }
+ else { state.current = other; render(); maybe schedule AI }
+
+Wait ordering: after placing mark we call checkEnd which either ends game or switches current and calls render + possibly schedules AI. In pvp mode no scheduling. In cpu mode if current==='O' → busy=true, setStatus('Computer is thinking…', '#fb7185')? dot rose; then setTimeout(()=>{ aiMove() }, 550).
+
+aiMove: const i = bestMoveIndex(); state.board[i]='O'; playSound place; busy=false; checkEnd(); — but checkEnd when game continues sets current='X' and renders. Good. Note status during thinking set before timeout; aiMove→checkEnd→render overwrites status to "Your move". Fine.
+
+Overlay show: resultTitle text e.g. pvp: `Player ${w} wins!` cpu: w==='X' ? 'You win!' : 'Computer wins!' ; draw: 'It’s a draw'; sub: `Round ${state.round} · Score X–O draws?` maybe show score line "Score 2 – 1 (draws 0)". Keep simple: sub = mode==='cpu' ? (w==='X'?'Nicely played — the computer never wins by accident.' : 'The computer is unbeatable. Try again!') : `Round ${state.round} complete`. Simpler generic: `Round ${state.round} · X ${scores.X} – O ${scores.O}${draws? ' · Draws '+draws:''}`. Good enough; plus for cpu mode add flavor line. Keep one sub line with score summary — informative.
+
+Focus overlay button on show (only if keyboard-ish? just focus it always; mouse users clicking Next Round unaffected). Actually focusing steals :focus ring visible to mouse users — acceptable, or use preventScroll and tabindex... It's fine; outline only shows for keyboard via :focus-visible anyway.
+
+startRound(): state.board=Array(9).fill(null); over=false; busy=false; current='X'; winCells=[]; clear svg line (set opacity 0 / remove attributes); hide overlay; setStatus turn text for X; render();
+
+resetScores(): scores zeroed; round=1; startRound().
+newRound(): round++; startRound() — but keep mode & scores. Note: after game over, Next Round → newRound (round increments). Restart button label "New Round"? Requirement says restart button — I'll label primary control "Restart Game" that resets everything (scores+round) and a secondary "New Round" keeping score? Hmm which is more intuitive...
+
+Requirement: "keep a score tally across rounds; a restart button." A restart button most naturally starts the game over — but then scores reset, contradicting "across rounds" only if misread. I'll provide both clearly:
+- Primary big button under board: "New Round" (clears board, keeps tally) — this is the per-round restart.
+- Small ghost: "Reset Scores & Game" resets everything.
+And overlay Next Round = New Round. That satisfies "a restart button" (New Round/Restart) plus extras. Good.
+
+Mode switch handler: set mode; reset scores+round=1; startRound(); update segmented buttons aria-pressed and labels; also scoreboard labels change — render handles via state.mode.
+
+Labels: pvp → X:'Player X', O:'Player O'; cpu → X:'You (X)', O:'Computer (O)'. Draws label 'Draws'. Status turn text: pvp `Player ${current}’s turn`; cpu current==='X' ? 'Your move — place an X' : thinking handled separately.
+
+Win status color: winner mark color.
+
+Sound toggle button id soundBtn with aria-pressed and title "Toggle sound". Icon svg speaker + waves; when muted add class showing slash. Implement two <path> groups, CSS .muted hides waves shows line.
+
+Digit key handler on document:
+document.addEventListener('keydown', e=>{ if (e.metaKey||e.ctrlKey||e.altKey) return; const k=e.key; if (/^[1-9]$/.test(k)) { const i=+k-1; tryPlace(i); } else if (k==='r'||k==='R'){ /* maybe new round? skip to avoid accidental */ } });
+tryPlace guards: over/busy return; occupied return; cpu mode && current!=='X' return; pvp any turn allowed.
+
+Also Enter on focused cell triggers click natively → placeMark via click handler. Good.
+
+Arrow nav keydown on boardEl as described with wrap-around and Home/End.
+
+Focus fallback: if no cell has focus (document.activeElement not a cell), Arrow keys should still work? Only attach to board container; arrows pressed while focus elsewhere won't trigger — acceptable since hint says use Tab first or digits. Also add document-level arrow handling when activeElement is body → move focus into grid center then apply direction? Keep simple: also handle on document if target not a button/input and key is arrow → preventDefault, focus cell 4 (or nearest). I'll implement: in boardEl handler only; plus digits global. Fine.
+
+Now write everything concretely. Also add small "How to play" hint line: "Mouse or keyboard — Tab to the grid, arrows + Enter, or press 1–9."
+
+Round label element id roundLabel in subtitle: `Round ${round} · ${mode==='cpu'?'You vs Computer':'Two Players'}`.
+
+Let me write final HTML now carefully, ensuring valid syntax and no external refs. Also ensure the win line svg sits above cells but below overlay; pointer-events none.
+
+SVG line draw animation CSS:
+#winLine { stroke-dasharray:1; stroke-dashoffset:1; }
+#winLine.draw { animation: draw .45s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset:0 } }
+Set pathLength="1" attribute on line for dash math.
+
+Retrigger: remove class, void el.getBoundingClientRect(), add class.
+
+Clear on startRound: set opacity 0? Just remove .draw and reset attributes x1..y2 to 0 with stroke-dashoffset... simplest: winLineEl.setAttribute('x1',0) etc and remove draw class; also hide via style visibility hidden until drawn. I'll toggle a wrapper <svg id="winSvg"> style display none/block.
+
+Score card active glow: after win set data-active on winning side card (and draws card for draw? subtle). Clear in startRound. Implement by toggling class 'last-winner' on the relevant card; CSS border-color + box-shadow with that side color via per-card --accent var defined in markup style attr or CSS [data-side="X"]{--accent:#22d3ee} etc.
+
+Alright, also add subtle entrance animation for app (fade/slide). Keep performance fine.
+
+Time to write the final answer. Only the code block, no prose outside it per instructions ("Output only the full file in a single ```html code block"). I'll comply — just the code fence.
+
+Let me carefully compose the JS with correct syntax.
+
+const LINES = [
+ {cells:[0,1,2], x1:16.67,y1:16.67,x2:83.33,y2:16.67},
+ {cells:[3,4,5], x1:16.67,y1:50,x2:83.33,y2:50},
+ {cells:[6,7,8], x1:16.67,y1:83.33,x2:83.33,y2:83.33},
+ {cells:[0,3,6], x1:16.67,y1:16.67,x2:16.67,y2:83.33},
+ {cells:[1,4,7], x1:50,y1:16.67,x2:50,y2:83.33},
+ {cells:[2,5,8], x1:83.33,y1:16.67,x2:83.33,y2:83.33},
+ {cells:[0,4,8], x1:16.67,y1:16.67,x2:83.33,y2:83.33},
+ {cells:[2,4,6], x1:83.33,y1:16.67,x2:16.67,y2:83.33},
+];
+
+winnerOf(b){ for (const l of LINES){ const [a,c,d]=l.cells; if(b[a]&&b[a]===b[c]&&b[a]===b[d]) return b[a]; } return null; }
+
+minimax:
+function minimax(board, depth, maximizing, aiMark, humanMark){
+ const w = winnerOf(board);
+ if (w === aiMark) return 10 - depth;
+ if (w === humanMark) return depth - 10;
+ if (board.every(v=>v)) return 0;
+ let best = maximizing ? -Infinity : Infinity;
+ for (let i=0;i<9;i++){ if(!board[i]){ board[i] = maximizing? aiMark: humanMark; const s = minimax(board, depth+1, !maximizing, aiMark, humanMark); board[i]=null; best = maximizing? Math.max(best,s): Math.min(best,s); } }
+ return best;
+}
+
+function bestMoveIndex(){ const b=state.board.slice(); let bestScore=-Infinity; const candidates=[]; for i empty { b[i]='O'; const s=minimax(b,0,false? ...) — careful: after AI places O at i, it's human's turn → maximizing should be false relative to aiMark... Standard formulation: score from perspective of aiMark. Let me define minimax(board, depth, isAiTurn) where if isAiTurn we maximize (AI wants high) else minimize. At root after AI places at i, next is human turn → call minimax(b,0? , false) with depth 1... Simplify:
+
+function evaluateRoot(){
+ const b = state.board.slice(); let best=-Infinity; const cands=[];
+ for (let i=0;i<9;i++){ if(!b[i]){ b[i]='O'; const s = minimax(b, 1, false); b[i]=null; if(s>best){best=s;cands.length=0;cands.push(i);} else if(s===best) cands.push(i); } }
+ return cands[Math.floor(Math.random()*cands.length)];
+}
+
+function minimax(board, depth, isAiTurn){
+ const w = winnerOf(board);
+ if (w === 'O') return 10 - depth;
+ if (w === 'X') return depth - 10;
+ if (board.every(v=>v)) return 0;
+ let best = isAiTurn ? -Infinity : Infinity;
+ for i empty: board[i]=isAiTurn?'O':'X'; const s=minimax(board, depth+1, !isAiTurn); board[i]=null; best = isAiTurn? Math.max(best,s):Math.min(best,s);
+ return best;
+}
+
+Since AI is always O and human X in cpu mode — hardcode 'O'/'X' but pass as params for cleanliness. Fine to hardcode with comment since only used in cpu mode. I'll parameterize anyway.
+
+Note: minimax depth-based scoring ensures win > draw > loss; never loses. 
+
+Sound engine:
+let audioCtx=null, muted=false;
+function ensureAudio(){ if(!audioCtx){ const AC = window.AudioContext||window.webkitAudioContext; if(AC){ try{ audioCtx=new AC(); }catch(e){ audioCtx=null; } } } if(audioCtx && audioCtx.state==='suspended'){ audioCtx.resume().catch(()=>{}); } }
+function tone(freq,dur,type,vol,delay){ if(muted||!audioCtx) return; try{ const t0=audioCtx.currentTime+(delay||0); const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(freq,t0); g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol||0.12, t0+0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0+dur); o.connect(g); g.connect(audioCtx.destination); o.start(t0); o.stop(t0+dur+0.05);}catch(e){} }
+function sfx(name){ ensureAudio(); if(!audioCtx||muted) return; switch(name){ case 'place': tone(540,.09,'triangle',.14); break; case 'win': [523.25,659.25,783.99].forEach((f,i)=>tone(f,.16,'sine',.12,i*0.11)); break; case 'draw': tone(233,.3,'sine',.1); tone(196,.35,'sine',.08,.12); break; case 'click': tone(760,.05,'square',.05); break; } }
+
+ensureAudio called on first pointerdown/keydown (document listener once? call in each handler — cheap). Add document.addEventListener('pointerdown', ensureAudio) and keydown too.
+
+Render function:
+
+function render(){
+ // cells
+ for i: const v=state.board[i]; btn... innerHTML = v? markSVG(v):''; classList filled/win; aria-label `Cell ${i+1}${v?', '+v:', empty'}` + win suffix.
+ // status pill dot color & text from state.statusText / state.turnColor stored in vars — I'll store on state: state.statusText, state.turnColor. render sets statusEl.querySelector('.dot').style.background = turnColor; boxShadow glow via style too (set --tc var and CSS uses it).
+ // scores & labels
+ scoreX.textContent=state.scores.X etc; labelX.textContent = mode==='cpu'?'You (X)':'Player X'; labelO similarly 'Computer (O)'/'Player O'; drawsLabel 'Draws'.
+ roundLabel.textContent = `Round ${state.round} · ${mode==='cpu'?'You vs Computer':'Two Players'}`;
+ // last-winner card highlight handled in checkEnd via classList on cards (clear here)
+ [cardX,cardO,cardD].forEach(c=>c.classList.remove('last-winner')) — but then win highlight lost after re-render... render is called right before overlay shows; if I clear in render and set after render in checkEnd it works: order in checkEnd: compute → update scores → render() (clears highlights, sets status? no—status set separately) hmm.
+
+Simplify: keep lastWinSide variable module-level; render applies highlight based on it; startRound resets to null. Status text also stored in state.statusText/turnColor and render just displays them — checkEnd sets those before calling render. Good pattern: all display logic in render from state fields.
+
+state = { mode, board, current, scores, round, over, busy, statusText, turnColor, winCells:[], lastWinSide:null }
+
+setStatus(t,c){ state.statusText=t; state.turnColor=c; }
+render(): statusTextEl.textContent = state.statusText; dot style background/boxShadow via CSS var on pill: pill.style.setProperty('--tc', turnColor).
+
+checkEnd sets everything then calls render + overlay show (overlay separate function not in render to avoid re-showing after new round — hideOverlay called in startRound explicitly).
+
+showOverlay(): resultTitle/sub text set; overlay.classList.remove('hidden'); nextBtn.focus({preventScroll:true}).
+hideOverlay(): add hidden class.
+
+startRound(): reset fields; winSvg hide (display none, remove draw class); lastWinSide=null; status = current X turn text via setStatusForTurn(); render(); hideOverlay(); focus? no stealing except overlay case handled by caller.
+
+setStatusForTurn(): if mode==='cpu' && current==='X' → 'Your move — place an X' color cyan; pvp → `Player ${current}’s turn` color of mark. (AI thinking status set in scheduleAi before timeout.)
+
+placeMark(i, viaKeyboard?) { ensureAudio(); if(state.over||state.busy) return; const v=state.board[i]; if(v) return; if(state.mode==='cpu' && state.current!=='X') return; // only player places in cpu mode (player is X, always first)
+ state.board[i]=state.current; sfx('place'); afterMove(); }
+
+afterMove(): const w=winnerOf(...); if(w){ endRound(w); return;} if full → endDraw(); else { state.current = other(state.current); setStatusForTurn(); render(); maybeScheduleAi(); }
+
+endRound(w): state.over=true; scores[w]++; winCells = line cells; lastWinSide=w; drawLine(winCells, w); sfx('win'); setStatus(statusTextForWin(w), colorOf(w)); render(); showOverlay(...).
+
+endDraw(): over=true; scores.draws++; lastWinSide='D'? highlight draws card subtle — use 'draws' side key; sfx('draw'); setStatus('It’s a draw','#94a3b8'); render(); showOverlay(...).
+
+maybeScheduleAi(): if mode==='cpu' && current==='O'{ state.busy=true; setStatus('Computer is thinking…', '#fb7185'); render(); setTimeout(aiMove, 550); } — note busy prevents input during delay; status shows thinking.
+
+aiMove(): const i = bestMoveIndex(); if(i==null){ state.busy=false; return;} state.board[i]='O'; state.busy=false; sfx('place'); afterMove(); — but afterMove sets current back to 'X' and renders, overwriting thinking status with "Your move". Good.
+
+Wait: in cpu mode player is X always first each round (current starts 'X'). After AI moves O, current='X' → setStatusForTurn gives "Your move — place an X". 
+
+drawLine(cells, w): find line def by cells match; svg display block; set x1..y2 attrs from def; stroke = colorOf(w) (hex); remove 'draw' class; void reflow; add 'draw'.
+
+colorOf(mark){ return mark==='X' ? '#22d3ee' : '#fb7185' } — for draw use gray.
+
+Overlay texts:
+win pvp: title `Player ${w} wins!` sub `Round ${round} · Score X ${scores.X} – O ${scores.O}${draws?` · Draws ${draws}`:''}`; cpu win w==='X' → 'You win!' else 'Computer wins!' ; draw title "It’s a draw" sub same score line.
+
+Buttons wiring:
+modeBtns (two) click → setMode(m): if same return; sfx click; state.mode=m; scores reset {X:0,O:0,draws:0}; round=1; startRound(); update aria-pressed & .active classes on mode buttons.
+newRoundBtn (primary under board) → newRound(): round++; startRound(); sfx click? small click sound ok. Also overlay nextBtn same handler.
+resetBtn ghost → resetAll(): scores zero, round=1, startRound(); sfx click.
+soundBtn toggles muted; update class & aria-pressed; if unmuting ensureAudio + click blip.
+
+Cell click listener on grid (delegate) or per button — per button fine.
+
+Keyboard arrow nav:
+gridEl.addEventListener('keydown', e=>{ const i = cells.indexOf? use Array.prototype.indexOf.call(cells, document.activeElement); if(i<0) return; let row=Math.floor(i/3), col=i%3; switch(e.key){ case 'ArrowRight': col=(col+1)%3; break; ... ArrowLeft (col+2)%3; ArrowDown (row+1)%3; ArrowUp (row+2)%3; Home → i=0 focus cells[0], preventDefault return; End → cells[8]; default: return } e.preventDefault(); const ni = row*3+col; cells[ni].focus(); });
+
+Digits global keydown as planned (ignore when e.target is button? digits don't activate buttons, fine anywhere except maybe while overlay focused — guard state.over anyway).
+
+Also prevent space/enter double-trigger: native button behavior handles click on Enter/Space; our digit handler unaffected. Good.
+
+One more polish: board cells get subtle staggered entrance animation on load (animation delay per index via inline style --d). Add class .cell { animation: cellIn .4s both; animation-delay: calc(var(--i)*30ms) } set style="--i:0..8" in markup generation? Cells are static HTML — I'll generate cells via JS to keep markup small and attach listeners programmatically. Yes, build grid in JS on init.
+
+Init: buildCells(); wire events; startRound() (which renders) with mode default 'cpu'; set segmented active states accordingly.
+
+Also add aria-live="polite" to status pill text span.
+
+Edge: switching mode while AI thinking — busy timeout pending could place mark after reset! Guard in aiMove/timeout: capture round token. Simplest: store state.round and a generation counter `state.gen`; increment gen on startRound; setTimeout closure checks captured gen === state.gen else abort. Implement gen in module var.
+
+Also overlay Next Round button click → newRound() (increments round) — but if user already pressed New Round below board, double-clicking both? Overlay hidden after first click so fine.
+
+Score tally "across rounds": yes persists until reset/mode switch.
+
+Now CSS for .cell win glow uses --wrgb set on grid element style property in drawLine (gridEl.style.setProperty('--wrgb', w==='X'?'34,211,238':'251,113,133')) and clear in startRound (remove property → default fallback rgba(148,163,184,...) for draws none needed since no win cells on draw).
+
+Cells disabled look when filled: .cell.filled { cursor:default } hover effect only via :not(.filled). Also during busy/over add class to grid 'locked' → cells pointer-events none? That would block focus too (pointer-events doesn't affect keyboard focus, fine) — but we still want arrow nav after game over? After over, board locked; allow focusing cells for review via Tab (focus not blocked by pointer-events). Keep clicks guarded in JS instead of CSS locking; add .locked class to grid → .cell{cursor:default} and hover disabled. Good enough.
+
+Write markup skeleton:
+
+<body>
+ <div class="app">
+  <header class="topbar">
+    <div>
+      <h1>Tic&nbsp;Tac&nbsp;Toe</h1>
+      <p id="roundLabel" class="subtitle">Round 1 · You vs Computer</p>
+    </div>
+    <button id="soundBtn" class="icon-btn" aria-pressed="true" title="Toggle sound" aria-label="Toggle sound"> svg speaker </button>
+  </header>
+
+  <div class="segmented" role="group" aria-label="Game mode">
+    <button id="modePvp" class="seg-btn" aria-pressed="false">Two Players</button>
+    <button id="modeCpu" class="seg-btn active" aria-pressed="true">vs Computer</button>
+  </div>
+
+  <div class="status-pill" id="statusPill" role="status" aria-live="polite">
+    <span class="dot" id="statusDot"></span><span id="statusText">Your move — place an X</span>
+  </div>
+
+  <div class="board-wrap" id="boardWrap">
+    <div class="grid" id="grid" role="group" aria-label="Tic tac toe board"></div>
+    <svg id="winSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="display:none"><line id="winLine" x1="0" y1="0" x2="0" y2="0" pathLength="1" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+    <div class="overlay hidden" id="overlay">
+      <div class="overlay-card">
+        <p class="result-title" id="resultTitle">You win!</p>
+        <p class="result-sub" id="resultSub">Round 1 · Score X 0 – O 0</p>
+        <button class="btn primary" id="nextBtn">Next Round</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scores" aria-label="Score tally">
+    <div class="card x" data-side="X"><div class="num" id="scoreX">0</div><div class="lbl" id="labelX">You (X)</div></div>
+    <div class="card d" data-side="D"><div class="num" id="scoreD">0</div><div class="lbl">Draws</div></div>
+    <div class="card o" data-side="O"><div class="num" id="scoreO">0</div><div class="lbl" id="labelO">Computer (O)</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="newRoundBtn">New Round</button>
+    <button class="btn ghost" id="resetBtn">Reset Scores</button>
+  </div>
+
+  <p class="hint">Mouse or keyboard: Tab to the grid, arrow keys + Enter — or press 1–9.</p>
+ </div>
+</body>
+
+Score order X | Draws | O nicely centered draws middle. Good.
+
+CSS for .card.x .num color cyan; .o rose; .d #a5b4fc? gray-green: use #94a3b8. last-winner glow per side via [data-side="X"]{--accent:#22d3ee} etc and .last-winner { border-color: var(--accent); box-shadow: 0 0 18px color... } use rgba? --accent as hex can't alpha easily without color-mix. Use per-side rgb vars like grid: [data-side="X"]{--argb:34,211,238} etc then .last-winner{ border-color: rgba(var(--argb),.6); box-shadow:0 0 22px rgba(var(--argb),.35) } and .num color rgb(var(--argb))? For draws side accent gray #94a3b8 → --argb:148,163,184.
+
+Overlay hidden class: opacity 0; pointer-events none; visibility hidden (transition with delay) — use both for a11y: also aria-hidden toggled in JS. Set overlay aria-hidden true/false and inert? Keep simple: hidden class + aria-hidden attr managed in show/hide functions.
+
+Focus ring on buttons global :focus-visible { outline 3px solid #22d3ee; outline-offset 2px }.
+
+Now finalize status text for pvp win: `Player ${w} wins!` — w is 'X' or 'O' → "Player X wins!" good. cpu: w==='X'?'You win!':'Computer wins!'. Draw: 'It’s a draw'.
+
+Sub line score summary builder:
+function scoreLine(){ const s=state.scores; return `Round ${state.round} · X ${s.X} – O ${s.O}${s.draws?` · Draws ${s.draws}`:''}` }
+
+Overlay title color: set style color = winner hex (or gray for draw) with text-shadow glow — via inline style on resultTitle.
+
+Sound button SVG:
+<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/>
+ <g class="waves"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></g>
+ <line class="mute-line" x1="4" y1="4" x2="20" y2="20" stroke="#fb7185"/>
+</svg>
+CSS: .icon-btn.muted .waves{display:none} .icon-btn:not(.muted) .mute-line{display:none}
+
+Good. Now write it all out. Also add prefers-reduced-motion media query to disable animations — nice polish, cheap.
+
+Also ensure no external fonts/images — yes.
+
+Double check digit handler doesn't fire when user presses 1..9 while focus on mode button — placing mark is fine (game active). OK.
+
+One subtlety: after AI move and game continues, status set to "Your move"; but if player wins... handled in endRound before scheduling. In afterMove we call maybeScheduleAi only when not over. Good.
+
+Also guard placeMark during busy — yes. And overlay Next Round button click → newRound() increments round & startRound resets gen++ (invalidating pending AI timeout). 
+
+startRound sets state.gen = ++genCounter? Keep module `let gen=0`; in startRound: gen++; capture in scheduleAi closure.
+
+Also on mode switch, same via startRound. Good.
+
+Write final code now. Also small detail: cells generated with style setProperty('--i', i) for stagger animation delay.
+
+Cell innerHTML markSVG — ensure SVG scales: .mark{width:60%;height:60%} inside flex cell.
+
+Win line stroke width: viewBox units where board ~400px → 5 units ≈ 20px? No—viewBox 0..100 mapped to 400px, so stroke-width 5 = 20px too thick. Use stroke-width 2.5 (≈10px) with round cap and drop-shadow filter via CSS on line: filter: drop-shadow(0 0 4px currentColor)? SVG element CSS filter works in modern browsers; set style color same as stroke for glow. Or simpler: two lines — a wide translucent underlay + thin bright core. I'll do single line with stroke width 3 and opacity .95 plus CSS drop-shadow using the stroke color via `filter: drop-shadow(0 0 6px ${color})` set inline in JS (style.filter = ...). Fine.
+
+Also add slight animation to win cells pulse: @keyframes winPulse { 50% { box-shadow bigger } } .cell.win { animation: winPulse 1s ease-in-out infinite; } with reduced-motion override.
+
+OK writing final output now. Keep code clean and commented lightly. Ensure no syntax errors — mentally lint as I go.
+
+Also the hint about keyboard should mention digits only work on your turn in cpu mode? Not necessary.
+
+Let me write it.
+</think>
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tic Tac Toe — Unbeatable AI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b0e1d'/%3E%3Cpath d='M28 28 L72 72 M72 28 L28 72' stroke='%2322d3ee' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#0b0e1d;
+    --card:rgba(255,255,255,.055);
+    --border:rgba(255,255,255,.11);
+    --text:#eef1ff;
+    --muted:#9aa3c4;
+    --x-color:#22d3ee;
+    --o-color:#fb7185;
+    --draw-color:#94a3b8;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; }
+  body{
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px 16px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(900px 600px at 15% -10%, rgba(129,140,248,.28), transparent 60%),
+      radial-gradient(800px 600px at 110% 20%, rgba(34,211,238,.18), transparent 55%),
+      radial-gradient(700px 700px at 50% 120%, rgba(251,113,133,.16), transparent 60%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  body::before{
+    content:""; position:fixed; width:420px; height:420px; border-radius:50%;
+    background:rgba(129,140,248,.14); filter:blur(90px); top:-120px; left:-100px; pointer-events:none;
+  }
+  body::after{
+    content:""; position:fixed; width:380px; height:380px; border-radius:50%;
+    background:rgba(34,211,238,.12); filter:blur(90px); bottom:-120px; right:-80px; pointer-events:none;
+  }
+
+  .app{
+    position:relative; width:min(480px,100%);
+    background:var(--card); border:1px solid var(--border); border-radius:26px;
+    padding:26px 24px 22px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 30px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+    animation:appIn .55s cubic-bezier(.2,.9,.3,1) both;
+  }
+  @keyframes appIn{ from{ opacity:0; transform:translateY(18px) scale(.98);} to{ opacity:1; transform:none;} }
+
+  .topbar{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  h1{
+    font-size:clamp(1.9rem,6vw,2.5rem); font-weight:800; letter-spacing:-.02em; line-height:1.05;
+    background:linear-gradient(120deg,#22d3ee 0%,#a5b4fc 45%,#fb7185 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .subtitle{ margin-top:6px; font-size:.8rem; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; }
+
+  .icon-btn{
+    flex:0 0 auto; width:42px; height:42px; border-radius:12px; cursor:pointer;
+    background:rgba(255,255,255,.06); border:1px solid var(--border); color:#cbd2ea;
+    display:flex; align-items:center; justify-content:center; transition:background .2s, transform .15s;
+  }
+  .icon-btn:hover{ background:rgba(255,255,255,.12); transform:translateY(-1px); }
+  .icon-btn .mute-line{ display:none; }
+  .icon-btn.muted .waves{ display:none; }
+  .icon-btn.muted .mute-line{ display:block; }
+
+  .segmented{
+    margin-top:18px; display:flex; gap:4px; padding:4px; border-radius:999px;
+    background:rgba(0,0,0,.28); border:1px solid var(--border);
+  }
+  .seg-btn{
+    flex:1; border:none; cursor:pointer; border-radius:999px; padding:10px 8px;
+    font:inherit; font-weight:700; font-size:.9rem; color:var(--muted); background:transparent;
+    transition:color .2s, background .25s, box-shadow .25s;
+  }
+  .seg-btn:hover{ color:#e6eaff; }
+  .seg-btn.active{
+    color:#0b0e1d; background:linear-gradient(135deg,#22d3ee,#818cf8);
+    box-shadow:0 4px 18px rgba(34,211,238,.35);
+  }
+
+  .status-pill{
+    --tc:var(--x-color);
+    margin:16px auto 0; width:fit-content; max-width:100%;
+    display:flex; align-items:center; gap:10px; padding:9px 18px; border-radius:999px;
+    background:rgba(255,255,255,.06); border:1px solid var(--border);
+    font-weight:600; font-size:.95rem; letter-spacing:.01em; text-align:center;
+  }
+  .status-pill .dot{
+    width:12px; height:12px; border-radius:50%; flex:0 0 auto;
+    background:var(--tc); box-shadow:0 0 10px var(--tc), 0 0 22px var(--tc);
+    transition:background .25s, box-shadow .25s;
+  }
+  .status-pill.thinking{ animation:pulsePill 1.1s ease-in-out infinite; }
+  @keyframes pulsePill{ 50%{ border-color:rgba(251,113,133,.55);} }
+
+  .board-wrap{ position:relative; margin-top:16px; }
+  .grid{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; aspect-ratio:1/1;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .cell{
+    position:relative; border-radius:18px; cursor:pointer; padding:0;
+    background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.09);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .16s ease, background .2s ease, box-shadow .25s ease;
+    animation:cellIn .45s cubic-bezier(.2,.9,.3,1) both;
+    animation-delay:calc(var(--i) * 35ms);
+  }
+  @keyframes cellIn{ from{ opacity:0; transform:scale(.7);} to{ opacity:1; transform:none;} }
+  .grid:not(.locked) .cell:not(.filled):hover{ background:rgba(255,255,255,.11); transform:translateY(-2px); box-shadow:0 8px 22px rgba(0,0,0,.35); }
+  .grid.locked .cell{ cursor:default; }
+  .cell:focus-visible{ outline:3px solid var(--x-color); outline-offset:2px; z-index:2; }
+  .cell.filled{ cursor:default; background:rgba(255,255,255,.075); }
+  .cell.win{
+    --wrgb:34,211,238;
+    background:rgba(var(--wrgb),.16);
+    box-shadow:inset 0 0 0 2px rgba(var(--wrgb),.6), 0 0 26px rgba(var(--wrgb),.35);
+    animation:winPulse 1s ease-in-out infinite;
+  }
+  @keyframes winPulse{ 50%{ box-shadow:inset 0 0 0 2px rgba(var(--wrgb),.85), 0 0 40px rgba(var(--wrgb),.55);} }
+
+  .mark{ width:58%; height:58%; display:block; animation:pop .3s cubic-bezier(.2,1.5,.4,1) both; }
+  @keyframes pop{ from{ transform:scale(.25) rotate(-10deg); opacity:0;} to{ transform:none; opacity:1;} }
+  .mark.x{ color:var(--x-color); filter:drop-shadow(0 0 7px rgba(34,211,238,.6)); }
+  .mark.o{ color:var(--o-color); filter:drop-shadow(0 0 7px rgba(251,113,133,.6)); }
+
+  #winSvg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5; overflow:visible; }
+  #winLine{ stroke-dasharray:1; stroke-dashoffset:1; opacity:.95; }
+  #winLine.draw{ animation:draw .45s ease-out forwards; }
+  @keyframes draw{ to{ stroke-dashoffset:0; } }
+
+  .overlay{
+    position:absolute; inset:-4px; z-index:10; border-radius:22px;
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    background:rgba(9,11,24,.62); backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px);
+    transition:opacity .28s ease, visibility .28s;
+  }
+  .overlay.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
+  .overlay-card{ padding:22px; animation:popIn .35s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes popIn{ from{ transform:scale(.85); opacity:0;} to{ transform:none; opacity:1;} }
+  .result-title{ font-size:clamp(1.5rem,6vw,2.1rem); font-weight:800; letter-spacing:-.01em; }
+  .result-sub{ margin:10px 0 18px; color:var(--muted); font-size:.9rem; }
+
+  .scores{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px; }
+  .card{
+    --argb:148,163,184;
+    background:rgba(255,255,255,.05); border:1px solid var(--border); border-radius:15px;
+    padding:12px 6px 10px; text-align:center; transition:border-color .3s, box-shadow .3s;
+  }
+  .card[data-side="X"]{ --argb:34,211,238; }
+  .card[data-side="O"]{ --argb:251,113,133; }
+  .card .num{ font-size:1.65rem; font-weight:800; color:rgb(var(--argb)); line-height:1.1; transition:transform .2s; }
+  .card .lbl{ margin-top:3px; font-size:.64rem; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); }
+  .card.last-winner{ border-color:rgba(var(--argb),.65); box-shadow:0 0 24px rgba(var(--argb),.3); }
+  .card.last-winner .num{ transform:scale(1.12); }
+
+  .controls{ display:flex; gap:10px; justify-content:center; margin-top:18px; flex-wrap:wrap; }
+  .btn{
+    font:inherit; font-weight:700; cursor:pointer; border-radius:999px; padding:12px 24px;
+    transition:transform .15s, box-shadow .2s, background .2s, filter .2s;
+  }
+  .btn.primary{
+    border:none; color:#0b0e1d;
+    background:linear-gradient(135deg,#22d3ee,#818cf8);
+    box-shadow:0 6px 24px rgba(34,211,238,.35);
+  }
+  .btn.primary:hover{ transform:translateY(-2px); filter:brightness(1.08); box-shadow:0 10px 30px rgba(129,140,248,.45); }
+  .btn.ghost{ background:transparent; color:#cbd2ea; border:1px solid rgba(255,255,255,.22); padding:12px 18px; font-weight:600; }
+  .btn.ghost:hover{ background:rgba(255,255,255,.08); transform:translateY(-1px); }
+
+  .hint{ margin-top:14px; text-align:center; font-size:.74rem; color:var(--muted); letter-spacing:.02em; }
+
+  button:focus-visible, a:focus-visible{ outline:3px solid var(--x-color); outline-offset:2px; border-radius:8px; }
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <main class="app" aria-labelledby="gameTitle">
+    <header class="topbar">
+      <div>
+        <h1 id="gameTitle">Tic&nbsp;Tac&nbsp;Toe</h1>
+        <p class="subtitle" id="roundLabel">Round 1 · You vs Computer</p>
+      </div>
+      <button id="soundBtn" class="icon-btn" aria-pressed="true" title="Toggle sound" aria-label="Toggle sound">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/>
+          <g class="waves"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></g>
+          <line class="mute-line" x1="4" y1="4" x2="20" y2="20" stroke="#fb7185"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="segmented" role="group" aria-label="Game mode">
+      <button id="modePvp" class="seg-btn" aria-pressed="false">Two Players</button>
+      <button id="modeCpu" class="seg-btn active" aria-pressed="true">vs Computer</button>
+    </div>
+
+    <div class="status-pill" id="statusPill" role="status" aria-live="polite">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Your move — place an X</span>
+    </div>
+
+    <div class="board-wrap" id="boardWrap">
+      <div class="grid" id="grid" role="group" aria-label="Tic tac toe board. Use arrow keys to move, Enter or Space to place a mark."></div>
+      <svg id="winSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="display:none">
+        <line id="winLine" x1="0" y1="0" x2="0" y2="0" pathLength="1" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+      </svg>
+      <div class="overlay hidden" id="overlay" aria-hidden="true">
+        <div class="overlay-card">
+          <p class="result-title" id="resultTitle">You win!</p>
+          <p class="result-sub" id="resultSub">Round 1 · X 0 – O 0</p>
+          <button class="btn primary" id="nextBtn">Next Round</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="scores" aria-label="Score tally">
+      <div class="card" data-side="X" id="cardX"><div class="num" id="scoreX">0</div><div class="lbl" id="labelX">You (X)</div></div>
+      <div class="card" data-side="D" id="cardD"><div class="num" id="scoreD">0</div><div class="lbl">Draws</div></div>
+      <div class="card" data-side="O" id="cardO"><div class="num" id="scoreO">0</div><div class="lbl" id="labelO">Computer (O)</div></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="newRoundBtn">New Round</button>
+      <button class="btn ghost" id="resetBtn">Reset Scores</button>
+    </div>
+
+    <p class="hint">Mouse or keyboard — Tab to the grid, arrow keys + Enter, or press 1–9.</p>
+  </main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- constants ---------- */
+  var LINES = [
+    { cells:[0,1,2], x1:16.67, y1:16.67, x2:83.33, y2:16.67 },
+    { cells:[3,4,5], x1:16.67, y1:50.00, x2:83.33, y2:50.00 },
+    { cells:[6,7,8], x1:16.67, y1:83.33, x2:83.33, y2:83.33 },
+    { cells:[0,3,6], x1:16.67, y1:16.67, x2:16.67, y2:83.33 },
+    { cells:[1,4,7], x1:50.00, y1:16.67, x2:50.00, y2:83.33 },
+    { cells:[2,5,8], x1:83.33, y1:16.67, x2:83.33, y2:83.33 },
+    { cells:[0,4,8], x1:16.67, y1:16.67, x2:83.33, y2:83.33 },
+    { cells:[2,4,6], x1:83.33, y1:16.67, x2:16.67, y2:83.33 }
+  ];
+  var COLORS = { X:"#22d3ee", O:"#fb7185", D:"#94a3b8" };
+  var RGB    = { X:"34,211,238", O:"251,113,133", D:"148,163,184" };
+
+  /* ---------- state ---------- */
+  var gen = 0; // invalidates pending AI timers after a reset/mode switch
+  var state = {
+    mode: "cpu",           // 'pvp' | 'cpu'
+    board: [null,null,null,null,null,null,null,null,null],
+    current: "X",
+    scores: { X:0, O:0, draws:0 },
+    round: 1,
+    over: false,
+    busy: false,           // AI thinking / input locked
+    statusText: "",
+    turnColor: COLORS.X,
+    winCells: [],
+    lastWinSide: null      // 'X' | 'O' | 'D' | null
+  };
+
+  /* ---------- dom refs ---------- */
+  var gridEl   = document.getElementById("grid");
+  var boardWrap= document.getElementById("boardWrap");
+  var winSvg   = document.getElementById("winSvg");
+  var winLine  = document.getElementById("winLine");
+  var overlay  = document.getElementById("overlay");
+  var resultTitle = document.getElementById("resultTitle");
+  var resultSub   = document.getElementById("resultSub");
+  var nextBtn     = document.getElementById("nextBtn");
+  var statusPill  = document.getElementById("statusPill");
+  var statusTextEl= document.getElementById("statusText");
+  var roundLabel  = document.getElementById("roundLabel");
+  var scoreX = document.getElementById("scoreX"), scoreO = document.getElementById("scoreO"), scoreD = document.getElementById("scoreD");
+  var labelX = document.getElementById("labelX"), labelO = document.getElementById("labelO");
+  var cardX = document.getElementById("cardX"), cardO = document.getElementById("cardO"), cardD = document.getElementById("cardD");
+  var modePvpBtn = document.getElementById("modePvp"), modeCpuBtn = document.getElementById("modeCpu");
+  var newRoundBtn = document.getElementById("newRoundBtn"), resetBtn = document.getElementById("resetBtn");
+  var soundBtn = document.getElementById("soundBtn");
+
+  /* ---------- audio (tiny synth, no assets) ---------- */
+  var audioCtx = null, muted = false;
+  function ensureAudio(){
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(AC){ try{ audioCtx = new AC(); }catch(e){ audioCtx = null; } }
+    }
+    if(audioCtx && audioCtx.state === "suspended"){ audioCtx.resume().catch(function(){}); }
+  }
+  function tone(freq, dur, type, vol, delay){
+    if(muted || !audioCtx) return;
+    try{
+      var t0 = audioCtx.currentTime + (delay || 0);
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    }catch(e){}
+  }
+  function sfx(name){
+    ensureAudio(); if(!audioCtx || muted) return;
+    if(name === "place"){ tone(540, .09, "triangle", .14); }
+    else if(name === "win"){ [523.25,659.25,783.99].forEach(function(f,i){ tone(f,.17,"sine",.12,i*0.11); }); }
+    else if(name === "draw"){ tone(233,.3,"sine",.1); tone(196,.35,"sine",.08,.13); }
+    else if(name === "click"){ tone(760,.05,"square",.05); }
+  }
+
+  /* ---------- board construction ---------- */
+  var cells = [];
+  function buildCells(){
+    for(var i=0;i<9;i++){
+      (function(i){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "cell";
+        b.style.setProperty("--i", i);
+        b.dataset.index = i;
+        b.addEventListener("click", function(){ placeMark(i); });
+        gridEl.appendChild(b);
+        cells.push(b);
+      })(i);
+    }
+  }
+
+  function markSVG(v){
+    if(v === "X"){
+      return '<svg class="mark x" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 24 L76 76 M76 24 L24 76" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/></svg>';
+    }
+    return '<svg class="mark o" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" stroke-width="11"/></svg>';
+  }
+
+  /* ---------- game logic ---------- */
+  function winnerOf(b){
+    for(var k=0;k<LINES.length;k++){
+      var c = LINES[k].cells, a = b[c[0]];
+      if(a && a === b[c[1]] && a === b[c[2]]) return { mark:a, line:LINES[k] };
+    }
+    return null;
+  }
+  function isFull(b){ for(var i=0;i<9;i++) if(!b[i]) return false; return true; }
+
+  // Minimax — AI (O) never loses: takes wins, blocks losses, else plays optimally.
+  function minimax(board, depth, isAiTurn, aiMark, humanMark){
+    var w = winnerOf(board);
+    if(w && w.mark === aiMark) return 10 - depth;
+    if(w && w.mark === humanMark) return depth - 10;
+    if(isFull(board)) return 0;
+    var best = isAiTurn ? -Infinity : Infinity;
+    for(var i=0;i<9;i++){
+      if(!board[i]){
+        board[i] = isAiTurn ? aiMark : humanMark;
+        var s = minimax(board, depth+1, !isAiTurn, aiMark, humanMark);
+        board[i] = null;
+        best = isAiTurn ? Math.max(best,s) : Math.min(best,s);
+      }
+    }
+    return best;
+  }
+  function bestMoveIndex(){
+    var b = state.board.slice(), bestScore = -Infinity, candidates = [];
+    for(var i=0;i<9;i++){
+      if(!b[i]){
+        b[i] = "O";
+        var s = minimax(b, 1, false, "O", "X"); // after AI places O, human (X) moves
+        b[i] = null;
+        if(s > bestScore){ bestScore = s; candidates.length = 0; candidates.push(i); }
+        else if(s === bestScore){ candidates.push(i); }
+      }
+    }
+    return candidates[Math.floor(Math.random()*candidates.length)];
+  }
+
+  function other(m){ return m === "X" ? "O" : "X"; }
+  function colorOf(mark){ return COLORS[mark] || COLORS.D; }
+
+  function setStatusForTurn(){
+    if(state.mode === "cpu" && state.current === "X"){
+      state.statusText = "Your move — place an X";
+      state.turnColor = COLORS.X;
+    } else {
+      state.statusText = "Player " + state.current + "’s turn";
+      state.turnColor = colorOf(state.current);
+    }
+  }
+
+  function placeMark(i){
+    ensureAudio();
+    if(state.over || state.busy) return;
+    if(state.board[i]) return;
+    if(state.mode === "cpu" && state.current !== "X") return; // only the human (X) places in cpu mode
+    state.board[i] = state.current;
+    sfx("place");
+    afterMove();
+  }
+
+  function afterMove(){
+    var w = winnerOf(state.board);
+    if(w){ endRound(w.mark, w.line); return; }
+    if(isFull(state.board)){ endDraw(); return; }
+    state.current = other(state.current);
+    setStatusForTurn();
+    render();
+    maybeScheduleAi();
+  }
+
+  function endRound(mark, line){
+    state.over = true;
+    state.scores[mark]++;
+    state.winCells = line.cells.slice();
+    state.lastWinSide = mark;
+    drawLine(line, mark);
+    sfx("win");
+    if(state.mode === "cpu"){
+      state.statusText = mark === "X" ? "You win!" : "Computer wins!";
+    } else {
+      state.statusText = "Player " + mark + " wins!";
+    }
+    state.turnColor = colorOf(mark);
+    render();
+    showOverlay(state.statusText, scoreLine(), colorOf(mark));
+  }
+
+  function endDraw(){
+    state.over = true;
+    state.scores.draws++;
+    state.winCells = [];
+    state.lastWinSide = "D";
+    clearWinLine();
+    sfx("draw");
+    state.statusText = "It’s a draw";
+    state.turnColor = COLORS.D;
+    render();
+    showOverlay("It’s a draw", scoreLine(), COLORS.D);
+  }
+
+  function maybeScheduleAi(){
+    if(state.mode !== "cpu" || state.current !== "O" || state.over) return;
+    var myGen = gen;
+    state.busy = true;
+    state.statusText = "Computer is thinking…";
+    state.turnColor = COLORS.O;
+    render();
+    statusPill.classList.add("thinking");
+    setTimeout(function(){
+      if(myGen !== gen || state.over) return;
+      var i = bestMoveIndex();
+      if(i === undefined || i === null){ state.busy = false; render(); return; }
+      state.board[i] = "O";
+      state.busy = false;
+      statusPill.classList.remove("thinking");
+      sfx("place");
+      afterMove();
+    }, 550);
+  }
+
+  function aiGuardReset(){ /* placeholder no-op */ }
+
+  /* ---------- rendering ---------- */
+  function render(){
+    for(var i=0;i<9;i++){
+      var v = state.board[i], btn = cells[i];
+      btn.innerHTML = v ? markSVG(v) : "";
+      btn.classList.toggle("filled", !!v);
+      var isWin = state.over && state.winCells.indexOf(i) !== -1;
+      btn.classList.toggle("win", isWin);
+      if(isWin){ btn.style.setProperty("--wrgb", RGB[state.lastWinSide] || RGB.D); }
+      else { btn.style.removeProperty("--wrgb"); }
+      var label = "Cell " + (i+1) + (v ? ", " + v : ", empty");
+      if(isWin) label += ", winning cell";
+      btn.setAttribute("aria-label", label);
+    }
+    gridEl.classList.toggle("locked", state.over || state.busy);
+
+    statusTextEl.textContent = state.statusText;
+    statusPill.style.setProperty("--tc", state.turnColor);
+    if(!state.busy) statusPill.classList.remove("thinking");
+
+    scoreX.textContent = state.scores.X;
+    scoreO.textContent = state.scores.O;
+    scoreD.textContent = state.scores.draws;
+    labelX.textContent = state.mode === "cpu" ? "You (X)" : "Player X";
+    labelO.textContent = state.mode === "cpu" ? "Computer (O)" : "Player O";
+
+    cardX.classList.toggle("last-winner", state.lastWinSide === "X");
+    cardO.classList.toggle("last-winner", state.lastWinSide === "O");
+    cardD.classList.toggle("last-winner", state.lastWinSide === "D");
+
+    roundLabel.textContent = "Round " + state.round + " · " + (state.mode === "cpu" ? "You vs Computer" : "Two Players");
+  }
+
+  function scoreLine(){
+    var s = state.scores;
+    return "Round " + state.round + " · X " + s.X + " – O " + s.O + (s.draws ? " · Draws " + s.draws : "");
+  }
+
+  function drawLine(line, mark){
+    var color = colorOf(mark);
+    winSvg.style.display = "block";
+    winLine.setAttribute("x1", line.x1); winLine.setAttribute("y1", line.y1);
+    winLine.setAttribute("x2", line.x2); winLine.setAttribute("y2", line.y2);
+    winLine.setAttribute("stroke", color);
+    winLine.style.filter = "drop-shadow(0 0 5px " + color + ")";
+    winLine.classList.remove("draw");
+    void winLine.getBoundingClientRect(); // restart animation
+    winLine.classList.add("draw");
+  }
+  function clearWinLine(){
+    winSvg.style.display = "none";
+    winLine.classList.remove("draw");
+  }
+
+  function showOverlay(title, sub, color){
+    resultTitle.textContent = title;
+    resultTitle.style.color = color;
+    resultTitle.style.textShadow = "0 0 26px " + color;
+    resultSub.textContent = sub;
+    overlay.classList.remove("hidden");
+    overlay.setAttribute("aria-hidden", "false");
+    nextBtn.focus({ preventScroll:true });
+  }
+  function hideOverlay(){
+    overlay.classList.add("hidden");
+    overlay.setAttribute("aria-hidden", "true");
+  }
+
+  /* ---------- round / game control ---------- */
+  function startRound(){
+    gen++; // invalidate pending AI timers
+    state.board = [null,null,null,null,null,null,null,null,null];
+    state.current = "X";
+    state.over = false;
+    state.busy = false;
+    state.winCells = [];
+    state.lastWinSide = null;
+    statusPill.classList.remove("thinking");
+    clearWinLine();
+    hideOverlay();
+    setStatusForTurn();
+    render();
+  }
+
+  function newRound(){
+    gen++;
+    state.round++;
+    startRound();
+    sfx("click");
+  }
+
+  function resetAll(){
+    state.scores = { X:0, O:0, draws:0 };
+    state.round = 1;
+    startRound();
+    sfx("click");
+  }
+
+  function setMode(m){
+    if(state.mode === m) return;
+    state.mode = m;
+    modePvpBtn.classList.toggle("active", m === "pvp");
+    modeCpuBtn.classList.toggle("active", m === "cpu");
+    modePvpBtn.setAttribute("aria-pressed", String(m === "pvp"));
+    modeCpuBtn.setAttribute("aria-pressed", String(m === "cpu"));
+    state.scores = { X:0, O:0, draws:0 }; // scores are per-mode
+    state.round = 1;
+    startRound();
+    sfx("click");
+  }
+
+  /* ---------- events ---------- */
+  modePvpBtn.addEventListener("click", function(){ setMode("pvp"); });
+  modeCpuBtn.addEventListener("click", function(){ setMode("cpu"); });
+  newRoundBtn.addEventListener("click", newRound);
+  nextBtn.addEventListener("click", newRound);
+  resetBtn.addEventListener("click", resetAll);
+
+  soundBtn.addEventListener("click", function(){
+    muted = !muted;
+    soundBtn.classList.toggle("muted", muted);
+    soundBtn.setAttribute("aria-pressed", String(!muted));
+    if(!muted){ ensureAudio(); sfx("click"); }
+  });
+
+  // Arrow-key navigation across the grid (wraps around)
+  gridEl.addEventListener("keydown", function(e){
+    var idx = cells.indexOf(document.activeElement);
+    if(idx < 0) return;
+    var row = Math.floor(idx/3), col = idx % 3, ni = null;
+    switch(e.key){
+      case "ArrowRight": col = (col+1)%3; break;
+      case "ArrowLeft":  col = (col+2)%3; break;
+      case "ArrowDown":  row = (row+1)%3; break;
+      case "ArrowUp":    row = (row+2)%3; break;
+      case "Home": ni = 0; e.preventDefault(); cells[ni].focus(); return;
+      case "End":  ni = 8; e.preventDefault(); cells[ni].focus(); return;
+      default: return;
+    }
+    e.preventDefault();
+    ni = row*3 + col;
+    cells[ni].focus();
+  });
+
+  // Number-key shortcuts (1–9) anywhere on the page
+  document.addEventListener("keydown", function(e){
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    if(/^[1-9]$/.test(e.key)){ placeMark(parseInt(e.key,10) - 1); }
+  });
+
+  document.addEventListener("pointerdown", ensureAudio);
+  document.addEventListener("keydown", ensureAudio);
+
+  /* ---------- init ---------- */
+  buildCells();
+  startRound();
+})();
+</script>
+</body>
+</html>
+```
+
+Prediction Stats:
+  Stop Reason: eosFound
+  Tokens/Second: 6.77
+  Time to First Token: 0.679s
+  Prompt Tokens: 154
+  Predicted Tokens: 27595
+  Total Tokens: 27749
+

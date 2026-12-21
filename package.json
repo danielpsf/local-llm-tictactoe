@@ -1,0 +1,12 @@
+{
+  "name": "local-llm-tictactoe",
+  "private": true,
+  "description": "Five local models, one tic-tac-toe prompt: games, tests and results",
+  "scripts": {
+    "test": "node tools/test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.0",
+    "puppeteer-core": "^23.0.0"
+  }
+}

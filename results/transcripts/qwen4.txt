@@ -1,0 +1,425 @@
+
+The user is asking for a complete single-file tic-tac-toe game. Requirements: mouse and keyboard operation, two modes (2-player, computer that never loses — minimax), turn indicator, win/draw detection, highlighting of winning line, score aggregation, restart button. Output only an html code block.
+
+Let me write clean code. Keyboard: arrow keys to move focus, Enter/Space to place a mark. Use buttons for cells. Minimax for unbeatable AI. Highlight winning cells. Score tally across rounds (X wins, O wins, draws). Mode switching. Restart button, plus possibly reset scores.
+
+Let's write it.
+</think>
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --cell: #273449;
+    --cell-hover: #33415c;
+    --x: #38bdf8;
+    --o: #fb7185;
+    --accent: #a78bfa;
+    --win: #22c55e;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 20%, #1e293b 0%, var(--bg) 70%);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+  }
+  .game {
+    background: var(--panel);
+    padding: 28px 32px 32px;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    text-align: center;
+    width: min(94vw, 420px);
+  }
+  h1 {
+    font-size: 1.6rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .modes {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .modes button {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: .85rem;
+    border: 1px solid #3b4a63;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .modes button:hover { background: #2a3752; color: var(--text); }
+  .modes button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0f172a;
+    font-weight: 700;
+  }
+  .status {
+    min-height: 1.6em;
+    font-size: 1.05rem;
+    margin-bottom: 16px;
+    font-weight: 600;
+  }
+  .status .x { color: var(--x); }
+  .status .o { color: var(--o); }
+  .status .win-msg { color: var(--win); }
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 0 auto 18px;
+    width: 300px;
+  }
+  .cell {
+    aspect-ratio: 1;
+    font-size: 2.6rem;
+    font-weight: 800;
+    font-family: inherit;
+    background: var(--cell);
+    border: none;
+    border-radius: 12px;
+    color: var(--text);
+    cursor: pointer;
+    transition: background .15s ease, transform .1s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .cell:hover:not(:disabled) { background: var(--cell-hover); }
+  .cell:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .cell:disabled { cursor: default; }
+  .cell.x { color: var(--x); }
+  .cell.o { color: var(--o); }
+  .cell.win {
+    background: rgba(34,197,94,.22);
+    box-shadow: inset 0 0 0 2px var(--win);
+    animation: pop .3s ease;
+  }
+  @keyframes pop {
+    0% { transform: scale(.85); }
+    60% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .controls button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 10px;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .15s ease, transform .1s ease;
+  }
+  .controls button:hover { filter: brightness(1.15); }
+  .controls button:active { transform: scale(.97); }
+  #restartBtn { background: var(--accent); color: #0f172a; }
+  #resetScoreBtn { background: #334155; color: var(--text); }
+  .score {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+  .score div {
+    flex: 1;
+    background: #16213a;
+    border-radius: 10px;
+    padding: 10px 6px;
+  }
+  .score .label {
+    display: block;
+    font-size: .72rem;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .score .value { font-size: 1.4rem; font-weight: 800; }
+  .score .sx { color: var(--x); }
+  .score .so { color: var(--o); }
+  .hint {
+    margin-top: 14px;
+    font-size: .75rem;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<main class="game">
+  <h1>Tic-Tac-Toe</h1>
+
+  <div class="modes" role="group" aria-label="Game mode">
+    <button id="mode2p" class="active" type="button">2 Players</button>
+    <button id="modeAI" type="button">vs Computer</button>
+  </div>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="board" id="board" role="grid" aria-label="Tic-tac-toe board"></div>
+
+  <div class="controls">
+    <button id="restartBtn" type="button">↻ Restart Round</button>
+    <button id="resetScoreBtn" type="button">Reset Scores</button>
+  </div>
+
+  <div class="score">
+    <div><span class="label">X wins</span><span class="value sx" id="scoreX">0</span></div>
+    <div><span class="label">Draws</span><span class="value" id="scoreD">0</span></div>
+    <div><span class="label">O wins</span><span class="value so" id="scoreO">0</span></div>
+  </div>
+
+  <p class="hint">Keyboard: arrow keys to move &middot; Enter / Space to place</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8], // rows
+    [0,3,6],[1,4,7],[2,5,8], // cols
+    [0,4,8],[2,4,6]           // diagonals
+  ];
+
+  let board = Array(9).fill(null);
+  let currentPlayer = "X";
+  let gameOver = false;
+  let vsComputer = false;
+  let scores = { X: 0, O: 0, D: 0 };
+  let aiThinking = false;
+
+  const boardEl = document.getElementById("board");
+  const statusEl = document.getElementById("status");
+  const scoreXEl = document.getElementById("scoreX");
+  const scoreOEl = document.getElementById("scoreO");
+  const scoreDEl = document.getElementById("scoreD");
+  const mode2pBtn = document.getElementById("mode2p");
+  const modeAIBtn = document.getElementById("modeAI");
+
+  const cells = [];
+  for (let i = 0; i < 9; i++) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cell";
+    btn.dataset.index = i;
+    btn.setAttribute("aria-label", "Cell " + (Math.floor(i / 3) + 1) + ", column " + (i % 3 + 1));
+    btn.addEventListener("click", () => handleMove(i));
+    boardEl.appendChild(btn);
+    cells.push(btn);
+  }
+
+  // Keyboard navigation: arrows move focus, Enter/Space activate (native button behavior)
+  boardEl.addEventListener("keydown", (e) => {
+    const idx = cells.indexOf(document.activeElement);
+    if (idx === -1) return;
+    let next = null;
+    switch (e.key) {
+      case "ArrowRight": next = idx % 3 === 2 ? idx - 2 : idx + 1; break;
+      case "ArrowLeft":  next = idx % 3 === 0 ? idx + 2 : idx - 1; break;
+      case "ArrowDown":  next = (idx + 3) % 9; break;
+      case "ArrowUp":    next = (idx + 6) % 9; break;
+      default: return;
+    }
+    e.preventDefault();
+    cells[next].focus();
+  });
+
+  mode2pBtn.addEventListener("click", () => setMode(false));
+  modeAIBtn.addEventListener("click", () => setMode(true));
+  document.getElementById("restartBtn").addEventListener("click", restartRound);
+  document.getElementById("resetScoreBtn").addEventListener("click", () => {
+    scores = { X: 0, O: 0, D: 0 };
+    updateScore();
+    restartRound();
+  });
+
+  function setMode(ai) {
+    vsComputer = ai;
+    mode2pBtn.classList.toggle("active", !ai);
+    modeAIBtn.classList.toggle("active", ai);
+    restartRound();
+  }
+
+  function restartRound() {
+    board = Array(9).fill(null);
+    currentPlayer = "X";
+    gameOver = false;
+    aiThinking = false;
+    cells.forEach((c) => {
+      c.textContent = "";
+      c.disabled = false;
+      c.classList.remove("x", "o", "win");
+    });
+    updateStatus();
+    cells[0].focus();
+  }
+
+  function updateStatus(message) {
+    if (message) {
+      statusEl.innerHTML = message;
+      return;
+    }
+    const mark = currentPlayer === "X"
+      ? '<span class="x">X</span>'
+      : '<span class="o">O</span>';
+    statusEl.innerHTML = "Turn: " + mark;
+  }
+
+  function updateScore() {
+    scoreXEl.textContent = scores.X;
+    scoreOEl.textContent = scores.O;
+    scoreDEl.textContent = scores.D;
+  }
+
+  function getWinner(b) {
+    for (const line of WIN_LINES) {
+      const [a, c, d] = line;
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return { player: b[a], line };
+    }
+    return b.every(Boolean) ? { player: "D", line: null } : null;
+  }
+
+  function handleMove(i) {
+    if (gameOver || board[i] || aiThinking) return;
+    if (vsComputer && currentPlayer === "O") return;
+    place(i, currentPlayer);
+    if (!gameOver && vsComputer && currentPlayer === "O") {
+      aiThinking = true;
+      setTimeout(aiMove, 350);
+    }
+  }
+
+  function place(i, player) {
+    board[i] = player;
+    const cell = cells[i];
+    cell.textContent = player;
+    cell.classList.add(player.toLowerCase());
+    cell.disabled = true;
+
+    const result = getWinner(board);
+    if (result) {
+      endRound(result);
+      return;
+    }
+    currentPlayer = currentPlayer === "X" ? "O" : "X";
+    updateStatus();
+  }
+
+  function endRound(result) {
+    gameOver = true;
+    cells.forEach((c) => (c.disabled = true));
+    if (result.player === "D") {
+      scores.D++;
+      updateStatus('<span class="win-msg">It\u2019s a draw!</span>');
+    } else {
+      scores[result.player]++;
+      result.line.forEach((i) => cells[i].classList.add("win"));
+      const mark = result.player === "X"
+        ? '<span class="x">X</span>'
+        : '<span class="o">O</span>';
+      let msg = mark + ' wins!';
+      if (vsComputer) msg = result.player === "X" ? "You win!" : "Computer wins!";
+      updateStatus('<span class="win-msg">' + msg + '</span>');
+    }
+    updateScore();
+    // Auto-start next round after a short pause
+    setTimeout(() => { if (gameOver) restartRound(); }, 1600);
+  }
+
+  // --- Unbeatable AI: minimax with memo ---
+  const memo = new Map();
+
+  function minimax(b, depth, isMax) {
+    // isMax: true means O (computer) is to move
+    const key = b.join("") + (isMax ? "1" : "0");
+    if (memo.has(key)) return memo.get(key);
+
+    const result = getWinner(b);
+    let value;
+    if (result) {
+      if (result.player === "O") value = 10 - depth;
+      else if (result.player === "X") value = depth - 10;
+      else value = 0;
+    } else {
+      value = isMax ? -Infinity : Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (b[i]) continue;
+        b[i] = isMax ? "O" : "X";
+        const v = minimax(b, depth + 1, !isMax);
+        b[i] = null;
+        if (isMax) value = Math.max(value, v);
+        else value = Math.min(value, v);
+        // Early pruning on decisive results
+        if (value >= 10 - depth || value <= depth - 10) break;
+      }
+      if (!Number.isFinite(value)) value = 0; // draw
+    }
+    memo.set(key, value);
+    return value;
+  }
+
+  function aiMove() {
+    aiThinking = false;
+    if (gameOver || currentPlayer !== "O") return;
+
+    let bestScore = -Infinity;
+    let bestMoves = [];
+    for (let i = 0; i < 9; i++) {
+      if (board[i]) continue;
+      board[i] = "O";
+      const score = minimax(board, 0, false);
+      board[i] = null;
+      if (score > bestScore) {
+        bestScore = score;
+        bestMoves = [i];
+      } else if (score === bestScore) {
+        bestMoves.push(i);
+      }
+    }
+    if (bestMoves.length === 0) return; // safety, should not happen
+    const pick = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    place(pick, "O");
+  }
+
+  updateStatus();
+})();
+</script>
+</body>
+</html>
+```
+
+Prediction Stats:
+  Stop Reason: eosFound
+  Tokens/Second: 65.41
+  Time to First Token: 0.386s
+  Prompt Tokens: 153
+  Predicted Tokens: 4024
+  Total Tokens: 4177
+

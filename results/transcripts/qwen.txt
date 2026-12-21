@@ -1,0 +1,1691 @@
+
+We need answer user's request: Build complete tic-tac-toe game as one self-contained HTML file, inline CSS/JS no external libs/network. Requirements: 3x3 board playable mouse and keyboard; two modes: two players same device, play against computer (computer must never lose); show turn; detect wins/draws; highlight winning line; score tally across rounds; restart button. Output only full file in single ```html code block.
+
+Need produce final with only code block. Need ensure no external requests. Need polished UI. Computer never lose: implement minimax or unbeatable strategy. For tic-tac-toe, minimax perfect play ensures computer (if playing O maybe) never loses if starts? If human can force draw vs perfect. If computer plays second and perfect, cannot lose. If computer first also cannot lose with perfect. Need choose computer symbol maybe X always? Modes: two players or vs computer. In vs computer, likely player is X, computer O. Computer moves after player. Perfect minimax will never lose. Could also allow player choose side? Not required. Keep simple.
+
+Need keyboard playable: board cells focusable buttons; arrow keys move focus among grid maybe Enter/Space activate (buttons already). Need show turn. Score tally across rounds: X wins, O wins/draws or Player1/Player2/CPU depending mode. Restart button resets current round? Also maybe reset scores? Requirement restart button likely new round. Could include Reset Scores too but not necessary. Maybe "New Round" and "Reset Scores". But requirement a restart button; can have New Round. Need modes switch: two players, vs computer. When switching mode, reset board/scores? Probably yes or keep? Better reset scores when changing mode to avoid confusion.
+
+Need highlight winning line: add class to cells in line. Could also draw overlay line? Simpler cell highlight with glow/background. Polished UI maybe gradient background, card, responsive grid, animations. Need no external fonts. Use system font stack.
+
+Accessibility: aria-live for status, role grid? Buttons with aria-label. Keyboard arrow navigation: implement on board keydown: ArrowUp/Down/Left/Right move focus to adjacent cell; Home/End maybe first/last. Also number keys 1-9? Could support numpad mapping. But requirement keyboard playable; buttons enough but add arrows for polish.
+
+Computer never lose: minimax with depth preference (prefer faster wins, slower losses). Need ensure if computer is O and player X starts, perfect. If mode vs CPU and maybe CPU can start? We'll set human always X first. Could allow "Player goes first" fixed. If board empty and CPU turn? Not happen unless we choose CPU first. But implement generic: after each move check game over; if not over and current is computer, setTimeout makeMove. Need prevent double moves during animation.
+
+Need score tally across rounds: In two players: Player 1 (X), Player 2 (O), Draws. Vs computer: You (X), Computer (O), Draws. Update after win/draw. Maybe disable board when game over until new round. New Round button enabled always? Could be disabled if no moves? Simpler always resets current board but not scores.
+
+Need output only full file in ```html code block. No explanation. Ensure valid HTML. Let's design.
+
+HTML structure:
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport"...><title>Tic-Tac-Toe</title><style>...</style></head>
+<body>
+<main class="app" role="main">
+ <h1>Tic-Tac-Toe</h1>
+ <section class="controls">
+  <div class="mode-toggle" role="radiogroup" aria-label="Game mode">
+   <button id="modeTwoPlayers" class="mode-btn active" data-mode="two" role="radio" aria-checked="true">2 Players</button>
+   <button id="modeComputer" class="mode-btn" data-mode="cpu" role="radio" aria-checked="false">vs Computer</button>
+  </div>
+  <div class="buttons"><button id="newRoundBtn">New Round</button><button id="resetScoresBtn">Reset Scores</button></div>
+ </section>
+ <p id="status" class="status" role="status" aria-live="polite"></p>
+ <div id="board" class="board" role="grid" aria-label="Tic Tac Toe board">
+  buttons x9 with data-index, tabindex? For grid roving tabindex: first cell tabindex=0 others -1. But if using arrow keys and buttons, can set all tabindex=0 simpler; but grid pattern better. Need ensure screen reader? We'll implement roving tabindex maybe complex. Simpler: each button tabindex="0" so Tab cycles through cells; arrows also move focus. That's okay.
+ </div>
+ <section class="scoreboard">... spans</section>
+</main>
+<script>...</script>
+
+CSS polished: body flex center, background gradient, card with shadow, board grid 3x3 gap, buttons aspect-ratio 1, font-size clamp, border-radius, hover/focus-visible. X/O colors. winning cells pulse/glow. status text. scoreboard pills. mode toggle segmented control. Responsive max-width.
+
+JS:
+const state = {board:Array(9).fill(null), currentPlayer:'X', gameOver:false, winner:null, winLine:null, mode:'two', scores:{X:0,O:0,D:0}, isComputerThinking:false};
+DOM refs.
+Initialize board buttons dynamically or static? Dynamic easier attach listeners and labels. But HTML can have empty #board; JS creates 9 buttons. Need keyboard arrows after creation.
+
+Mode names: function playerLabel(symbol) { if mode cpu return symbol==='X'?'You':'Computer'; else return symbol==='X'?'Player 1':'Player 2'; }
+updateStatus(): if gameOver: if winner status `${playerLabel(winner)} wins!` else `It's a draw.`; else `${playerLabel(currentPlayer)}'s turn`. Also maybe show thinking.
+
+Cell click handler: if gameOver or isComputerThinking return; if mode cpu and currentPlayer==='O' return? But human only X, so okay. makeMove(index).
+makeMove(symbol,index): board[index]=symbol; update cell text/class; checkResult(); if not gameOver and mode cpu and currentPlayer==='O': scheduleComputerMove().
+
+checkResult: const lines = [[0,1,2],...]; for line if all same non-null -> winner symbol, winLine=line, gameOver true, highlight cells, increment score. else if board.every -> draw gameOver true scores.D++. updateStatus/updateScoreboard. If game over maybe focus New Round? Not necessary.
+
+scheduleComputerMove: isComputerThinking=true; status Computer thinking...; setTimeout(()=>{ const move = getBestMove('O'); makeMove('O',move); isComputerThinking=false; }, 300). Need if board full after human? checkResult sets gameOver before schedule. Good.
+
+getBestMove: minimax. Since computer never lose, perfect. Implement function bestMove(board, player): returns index and score. For each empty cell simulate, score = minimax(next, other, depth+1), adjust for maximizing player (computer). Need choose move with highest score; if tie prefer center/corners? Could use depth to prefer faster wins: score = result === 'O' ? 10 - depth : result==='X'? depth-10 : 0. For minimax returns score from computer perspective. If no empty return 0.
+
+function minimax(b, current, depth) { const winner=getWinner(b); if(winner==='O') return 10-depth; if(winner==='X') return depth-10; if(isFull(b)) return 0; if(current==='O'){ let best=-Infinity; for empty: b[i]='O'; best=Math.max(best,minimax(b,'X',depth+1)); b[i]=null;} else {best=Infinity; ...} return best; }
+
+getBestMove(player): if board full null. For each empty simulate player, score=minimax(... other, 1). Choose max. Tie-break: maybe prefer center index 4, corners [0,2,6,8], edges. Could sort candidate moves by preference or choose first with > best; but minimax depth already prefers faster wins. To ensure never lose even if multiple draws, any draw okay. But if computer can win and also draw, picks win due score. If losing impossible? With perfect play from second cannot lose. If human starts and plays imperfect, computer may win or draw. Good.
+
+Potential issue: If mode cpu and player clicks cell after game over disabled? We'll set board buttons disabled when gameOver to prevent interaction; but keyboard focus? Could leave enabled with aria-disabled? Simpler disable all cells on game over. New Round re-enables. But if disabled, arrow key navigation still can move? Disabled buttons not focusable. Fine.
+
+Keyboard: On board keydown, if target is cell and index valid. Arrow keys compute row/col; prevent default; focus next cell. Also maybe Enter/Space handled by button click. Number keys 1-9 map to cells (top-left=1). Need ensure typing doesn't conflict? Board focused only. Implement:
+board.addEventListener('keydown', e => { const cell=e.target.closest('.cell'); if(!cell) return; const idx=+cell.dataset.index; let next=null; switch(e.key){ case 'ArrowLeft': ... } if(next!==null){e.preventDefault(); cells[next].focus();} else if(/^[1-9]$/.test(e.key)){ e.preventDefault(); makeMove(currentPlayer, +e.key-1); } });
+But number mapping: 1 top-left? Usually numpad 7 top-left. Could support both? Simpler 1-9 row-major. But keyboard playable already via arrows+enter. Number keys optional. If include, ensure not when mode cpu and computer turn; makeMove checks.
+
+Roving tabindex? If all cells tabindex=0, Tab moves through board then buttons. Fine. For grid role maybe each cell button aria-label "Row 1 Column 1 empty". Update label after move: `${row+1}, ${col+1} ${value||'empty'}`. Could set aria-label initially and update.
+
+Scoreboard: Need labels dynamic based on mode. Use spans with ids scoreX, scoreO, scoreD and names nameX, nameO. In two players: Player 1 (X), Player 2 (O). Vs computer: You (X), Computer (O). Draw label Draws. Update scoreboard text.
+
+Mode switch: click mode buttons set state.mode; update aria-checked active class; resetScores? Requirement score tally across rounds maybe per mode. If switching, should reset scores to avoid mixing. Could preserve separate scores for each mode? More polished: keep two score sets? But not required. Simpler reset scores when mode changes and new round. However if user switches accidentally loses scores. Could store scoresByMode = {two:{X,O,D}, cpu:{...}} and display current. That's nicer. Requirement keep tally across rounds; doesn't specify across modes. We can implement separate tallies per mode, no reset on switch except maybe not. But labels change: X/Player1 vs You. If preserve scores by mode, good. Need resetScores button resets current mode only? Could say Reset Scores. Implement scores = {two:{X:0,O:0,D:0}, cpu:{...}}; state.scores returns scores[state.mode]. updateScoreboard uses that. resetScoresBtn clears current mode and updates. Mode switch does not clear board? It should start new round because turn/symbol maybe same but okay. Could call newRound() on mode change (not reset scores). That preserves per-mode tally. Good.
+
+New Round button: resets board, currentPlayer='X', gameOver false, winLine null, isComputerThinking false; enable cells; update status/scoreboard? If mode cpu and somehow computer starts? We set human X always first. So no auto CPU. But if we later allow choose side not needed.
+
+Restart button requirement: Could label "Restart" instead of New Round. Maybe include both Restart (new round) and Reset Scores. Requirement a restart button; use id="restartBtn" text "Restart". Also maybe reset scores optional. Good.
+
+Need ensure computer never lose if player can move first? Perfect O cannot lose vs X starting. But minimax with depth: If O has winning move, picks. If draw, picks any. Could there be bug due to setTimeout and state changes? Need guard.
+
+Potential issue: In two-player mode, currentPlayer toggles after each move. In cpu mode, human X moves then computer O; toggle back to X. makeMove should toggle only if not game over? We can set currentPlayer = other at end of makeMove before checkResult? Better:
+function play(index){ if invalid return; board[index]=currentPlayer; renderCell; const result=checkWin(); if(result){ gameOver=true; winner=result.winner; winLine=result.line; updateScores; highlight; } else { currentPlayer = currentPlayer==='X'?'O':'X'; } updateStatus(); maybe schedule CPU after status. But if game over, don't toggle? If winner, no need. For draw, no toggle.
+Then if !gameOver && mode==='cpu' && currentPlayer==='O': scheduleComputerMove().
+
+But checkWin should not mutate scores? Could separate applyResult. Let's design:
+function handleCellClick(index){ if(state.gameOver || state.isThinking) return; if(state.mode==='cpu' && state.currentPlayer!=='X') return; placeMark(index, state.currentPlayer); }
+function placeMark(index, symbol){ board[index]=symbol; update cell; const result = getResult(board); if(result.winner){ endGame(result.winner,result.line);} else if(isFull){ endGame(null,null);} else { state.currentPlayer=symbol==='X'?'O':'X'; updateStatus(); maybe scheduleComputer(); } }
+function endGame(winner,line){ gameOver=true; winner=...; winLine=line; highlight; increment score; updateStatus; disable cells? }
+
+scheduleComputer: if mode cpu and currentPlayer O and !gameOver. Use setTimeout. In timeout, check still same state? Could capture generation token to avoid stale after restart/mode change. Implement let moveToken = 0; schedule increments token; in timeout if token !== current or gameOver or currentPlayer!=='O' return. Good.
+
+Computer move: const idx=getBestMove(board,'O'); placeMark(idx,'O'). But placeMark will toggle to X and maybe schedule? It checks mode cpu currentPlayer O after toggling? After placing O, currentPlayer becomes X; no schedule. Good.
+
+Need getWinner function returns {winner,line} or null. Use lines constant.
+
+Highlight winning line: add class 'win' to cells in line. Also maybe board gets 'finished'. CSS .cell.win { background: linear-gradient...; color:#fff; transform scale? animation pulse }. Need ensure X/O colors still visible. Could use box-shadow inset and border. Maybe set --mark-color for cell based on symbol. Use classes x/o.
+
+CSS details:
+:root { --bg1:#0f172a; --bg2:#1e293b; --card:#ffffff? Dark theme maybe glass. Let's choose dark polished: body background radial gradients #0f172a to #4c1d95? Card rgba(255,255,255,.08) backdrop-filter? No external. Use solid card #111827 with border. Text #e5e7eb. X color #38bdf8, O color #f472b6. Win highlight #22c55e glow.
+
+Board: display grid; gap 0.75rem; background transparent. Cell: aspect-ratio:1; border-radius:18px; background:#1f2937; border:1px solid rgba(255,255,255,.08); color:var(--mark-color); font-size clamp(2rem, 10vw, 4rem); display grid place-items center; cursor pointer; transition transform .15s, background .2s, box-shadow .2s. Hover:not(:disabled):not(.win) { transform translateY(-2px); background:#374151; } focus-visible outline 3px solid #93c5fd offset 2px. disabled cursor default opacity? But winning cells should not dim. If disable all after game over, .cell:disabled {opacity:.85}. For win add glow.
+
+X/O mark maybe use pseudo? Simpler textContent 'X'/'O'. Use font-weight 900. Could animate pop-in with keyframes on .cell:not(.empty) span? But text node no animation. Could set innerHTML `<span class="mark">X</span>` and animate span. Or cell::after content attr(data-mark)? Better: button has data-mark attribute; CSS ::after {content:attr(data-mark); font-size...}. Then animate ::after? Can't easily keyframes pseudo yes can. But updating aria-label separate. Simpler set textContent and add class 'filled' with animation on cell transform scale from .8 to 1. Use @keyframes pop {from{transform:scale(.7)}to{transform:scale(1)}}; .cell.filled {animation:pop .18s ease-out}. But hover transform conflicts? okay.
+
+Status: font-size clamp, min-height. Maybe show turn with colored dot? Could set status text and class x/o/draw/win. Use CSS #status.x {color:#38bdf8} etc. Or innerHTML with span. Keep simple.
+
+Scoreboard: grid 3 columns; each score card background rgba(255,255,255,.06), border-radius, padding. .score-value font-size 1.75rem. Names small uppercase. Draw neutral.
+
+Mode toggle: segmented control with two buttons. Active gradient blue/purple. role radio? Buttons can have aria-pressed instead of radiogroup. Simpler use button aria-pressed true/false. But requirement not accessibility strict. Use class active.
+
+Restart button: prominent. Reset scores secondary.
+
+Need no network requests: no fonts, images. All inline.
+
+Potential edge cases:
+- If user clicks cell while computer thinking: disabled? We can set board.classList.add('thinking') and cells disabled during thinking to prevent double moves. But if disable all, keyboard focus lost; okay. In scheduleComputer, before timeout set state.isThinking=true; updateStatus 'Computer is thinking…'; maybe disable cells. After move enable. If game over after human move? no schedule.
+- If user restarts while computer thinking: token invalidates; newRound sets isThinking false and enables cells. Good.
+- Mode switch while thinking: token invalid, newRound.
+- Keyboard number key during thinking disabled? handleCellClick checks isThinking. But if cells disabled, click won't fire; keydown on board may still target disabled button? Disabled buttons don't receive focus/click but keydown could bubble from container? If focus not in cell maybe no. We can check state.isThinking in keydown number handler too.
+- Arrow navigation when some cells disabled after game over: disabled buttons cannot be focused, so arrow to them fails. But game over no need navigate. During thinking all disabled; okay.
+
+Could avoid disabling during thinking and just guard clicks; keyboard could still click via Enter on enabled cell but guard prevents. Better for focus retention. Use aria-disabled? Simpler don't disable except game over. For computer thinking, set state.isThinking true; handleCellClick returns. But user can press Enter on focused cell; guard returns. Good. Then cells remain focusable. At game over, we might not need disable either; guard returns. But to indicate inactive, add class 'locked' and CSS pointer-events none? If pointer-events none, keyboard still works but guard prevents. Could leave enabled for accessibility. Use aria-disabled="true" on board when gameOver/thinking? Not necessary.
+
+If cells remain enabled after game over, clicking does nothing; okay. But maybe user expects disabled. We can set each cell.disabled = true at endGame; newRound false. During thinking not disable. If disabled at game over, arrow navigation fails but no need. Good.
+
+Need update aria-label for cells: function labelFor(index){ const row=Math.floor(i/3)+1,col=i%3+1; return `Row ${row}, column ${col}, ${board[i] ? board[i] : 'empty'}`;} Set after each move and new round. Also role="gridcell"? Buttons inside grid maybe okay. Could set cell.setAttribute('role','gridcell'). But button with aria-label enough.
+
+Computer never lose proof: minimax perfect. Need ensure getBestMove doesn't choose losing due to tie-break? It chooses max score; if all moves lead loss (shouldn't happen for O starting second against any X first? Actually if computer is O and human starts, there are positions where O can force draw but not lose if plays correctly. If a bug or if computer somehow to move in losing position due to previous non-perfect? But computer always perfect from start; cannot reach losing position if opponent also perfect? If opponent imperfect, computer may have winning/drawing moves. It will never choose loss if any non-loss exists because max score > negative. Good.)
+
+But what about mode two players: no computer. Mode cpu human X first. Could add option "Computer starts"? Not required. But if we wanted robust, could allow player choose side? No need. If user expects computer can play as X maybe not. Requirement just play against computer (computer must never lose). Human starting is fine; perfect second cannot lose.
+
+Need output only full file in single ```html code block. Ensure no comments? Comments okay but final only code. Could include concise comments. Need ensure HTML valid and JS syntax correct.
+
+Let's draft code carefully.
+
+HTML:
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tic-Tac-Toe</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:...; background: radial-gradient(circle at top left,#312e81,transparent 40%), radial-gradient(circle at bottom right,#7c3aed,transparent 35%), #0f172a; color:#e5e7eb; display:flex; align-items:center; justify-content:center; padding:1rem;}
+.app{width:min(92vw,480px); background:rgba(15,23,42,.72); border:1px solid rgba(255,255,255,.12); box-shadow:0 20px 60px rgba(0,0,0,.45); backdrop-filter: blur(8px); border-radius:28px; padding:clamp(1rem,3vw,1.75rem);}
+h1{margin:0 0 .75rem;text-align:center;font-size:clamp(1.6rem,5vw,2.2rem); letter-spacing:.04em}
+.controls{display:flex; flex-direction:column; gap:.85rem; margin-bottom:1rem;}
+.mode-toggle{display:grid; grid-template-columns:1fr 1fr; background:rgba(255,255,255,.06); border-radius:999px; padding:.25rem; gap:.25rem}
+.mode-btn{border:0;background:transparent;color:#cbd5e1;padding:.65rem .75rem;border-radius:999px;font-weight:700;cursor:pointer;transition:...}
+.mode-btn.active{background:linear-gradient(135deg,#38bdf8,#8b5cf6); color:white; box-shadow...}
+.actions{display:flex; gap:.6rem}
+button.action{flex:1;border:0;border-radius:14px;padding:.7rem .9rem;font-weight:700;cursor:pointer;background:#334155;color:#e2e8f0;transition:...}
+#restartBtn{background:linear-gradient(135deg,#22c55e,#16a34a); color:white;}
+button:focus-visible, .cell:focus-visible {outline:3px solid #93c5fd; outline-offset:2px}
+.status{min-height:1.7em;text-align:center;font-size:clamp(1rem,3vw,1.15rem);font-weight:700;margin:.25rem 0 .85rem;}
+.board{display:grid; grid-template-columns:repeat(3,1fr); gap:.65rem; margin-bottom:1rem}
+.cell{position:relative; aspect-ratio:1/1; border-radius:18px; border:1px solid rgba(255,255,255,.09); background:#1e293b; color:#f8fafc; font-size:clamp(2.4rem,12vw,4.2rem); line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:...}
+.cell:hover:not(:disabled):not(.win){transform:translateY(-2px) scale(1.02); background:#334155;}
+.cell.x{color:#38bdf8} .cell.o{color:#f472b6}
+.cell.win{background:linear-gradient(135deg, rgba(34,197,94,.28), rgba(16,185,129,.18)); border-color:#22c55e; box-shadow:0 0 0 2px rgba(34,197,94,.35), 0 0 24px rgba(34,197,94,.25); animation:pulse 1.2s ease-in-out infinite alternate;}
+.cell.filled{animation:pop .18s ease-out}
+@keyframes pop {from{transform:scale(.65)} to{transform:scale(1)}}
+@keyframes pulse {from{box-shadow:...} to{...}}
+.scoreboard{display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem;}
+.score-card{background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:.75rem .5rem; text-align:center;}
+.score-name{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin-bottom:.25rem}
+.score-value{font-size:1.6rem;font-weight:900}
+#scoreX .score-value{color:#38bdf8} #scoreO .score-value{color:#f472b6} #scoreD .score-value{color:#e2e8f0}
+@media (max-width:360px){... maybe reduce gap}
+</style>
+
+JS:
+<script>
+(() => {
+ const lines = [...];
+ const boardEl=document.getElementById('board');
+ const statusEl=...;
+ const cells=[];
+ for(let i=0;i<9;i++){const btn=document.createElement('button'); btn.className='cell'; btn.type='button'; btn.dataset.index=i; btn.setAttribute('role','gridcell'); btn.tabIndex=0; boardEl.appendChild(btn); cells.push(btn);}
+ const state={board:Array(9).fill(null), currentPlayer:'X', gameOver:false, winner:null, winLine:null, mode:'two', isThinking:false};
+ const scores={two:{X:0,O:0,D:0}, cpu:{X:0,O:0,D:0}};
+ let moveToken=0;
+ // refs buttons etc.
+ function currentScores(){return scores[state.mode];}
+ function playerLabel(symbol){ if(state.mode==='cpu') return symbol==='X'?'You':'Computer'; return symbol==='X'?'Player 1':'Player 2'; }
+ function updateScoreboard(){ const s=currentScores(); document.getElementById('nameX').textContent=playerLabel('X'); ... score values; }
+ function updateStatus(){ if(state.gameOver){ statusEl.textContent = state.winner ? `${playerLabel(state.winner)} wins!` : 'It's a draw.'; statusEl.className='status ' + (state.winner?state.winner.toLowerCase():'draw'); } else { const label=playerLabel(state.currentPlayer); statusEl.textContent=`${label}'s turn`; statusEl.className='status '+state.currentPlayer.toLowerCase(); if(state.isThinking) statusEl.textContent='Computer is thinking…'; }}
+ function updateCell(i){const cell=cells[i]; const val=state.board[i]; cell.textContent=val||''; cell.classList.toggle('x',val==='X'); cell.classList.toggle('o',val==='O'); cell.setAttribute('aria-label', labelFor(i)); }
+ function labelFor(i){...}
+ function clearBoard(){ state.board.fill(null); state.currentPlayer='X'; state.gameOver=false; state.winner=null; state.winLine=null; state.isThinking=false; moveToken++; cells.forEach((cell,i)=>{cell.disabled=false; cell.classList.remove('win','filled'); updateCell(i);}); updateStatus(); }
+ function getResult(b){ for line... if b[a] && b[a]===b[b]&&b[a]===b[c] return {winner:b[a],line}; if b.every(Boolean) return {draw:true,line:null,winner:null}; return null;}
+ function endGame(result){ state.gameOver=true; state.winner=result.winner||null; state.winLine=result.line||null; const s=currentScores(); if(state.winner)s[state.winner]++; else s.D++; if(state.winLine) state.winLine.forEach(i=>cells[i].classList.add('win')); cells.forEach(c=>c.disabled=true); updateScoreboard(); updateStatus(); }
+ function placeMark(index,symbol){ if(state.board[index]) return false; state.board[index]=symbol; const cell=cells[index]; updateCell(index); cell.classList.remove('filled'); void cell.offsetWidth; cell.classList.add('filled'); const result=getResult(state.board); if(result){ endGame(result); } else { state.currentPlayer=symbol==='X'?'O':'X'; updateStatus(); maybeScheduleComputer(); } return true;}
+ function maybeScheduleComputer(){ if(state.mode!=='cpu'||state.gameOver||state.currentPlayer!=='O')return; state.isThinking=true; moveToken++; const token=moveToken; updateStatus(); setTimeout(()=>{ if(token!==moveToken || state.gameOver || state.currentPlayer!=='O' || state.mode!=='cpu'){state.isThinking=false; return;} const idx=getBestMove(state.board,'O'); state.isThinking=false; if(idx!=null) placeMark(idx,'O'); }, 350); }
+ function getWinner(b){... maybe use getResult}
+ function minimax(b,current,depth){ const res=getResult(b); if(res&&res.winner==='O') return 10-depth; if(res&&res.winner==='X') return depth-10; if(!b.some(v=>!v)) return 0; let best=current==='O'? -Infinity: Infinity; for i empty { b[i]=current; const score=minimax(b,current==='O'?'X':'O',depth+1); b[i]=null; if(current==='O') best=Math.max(best,score); else best=Math.min(best,score);} return best;}
+ function getBestMove(b,player){ let bestScore=-Infinity,bestMoves=[]; const preference=[4,0,2,6,8,1,3,5,7]; // maybe iterate empty in preference order to choose center/corners on ties. But if we use score > bestScore only, first preferred wins. Need ensure all moves considered? If iterating preference and update when score>bestScore, ties keep earlier preferred. Good.
+ for(const i of preference){ if(b[i]) continue; b[i]=player; const score=minimax(b, player==='O'?'X':'O',1); b[i]=null; if(score>bestScore){bestScore=score; bestMoves=[i];} else if(score===bestScore){ // could keep first due preference }
+ } return bestMoves[0] ?? null;}
+
+But getBestMove with preference and score > only: If a later move has same score but better? Preference order already good. But minimax depth may make faster win higher; okay. Need ensure if all moves losing (shouldn't) picks least bad due max negative. Good.
+
+Potential performance: minimax 9 cells trivial.
+
+Event listeners:
+cells.forEach(cell=>cell.addEventListener('click', e=>{ const idx=+e.currentTarget.dataset.index; handleMove(idx); }));
+function handleMove(idx){ if(state.gameOver||state.isThinking) return; if(state.mode==='cpu' && state.currentPlayer!=='X') return; placeMark(idx,state.currentPlayer);}
+
+boardEl.addEventListener('keydown', e=>{ const cell=e.target.closest('.cell'); if(!cell) return; const idx=+cell.dataset.index; let next=null; switch(e.key){ case 'ArrowLeft': if(idx%3>0) next=idx-1; break; ... }
+ if(next!==null){e.preventDefault(); cells[next].focus();} else if(/^[1-9]$/.test(e.key)){ e.preventDefault(); handleMove(+e.key-1); }});
+
+Mode buttons: const modeButtons=[...document.querySelectorAll('.mode-btn')]; modeButtons.forEach(btn=>btn.addEventListener('click',()=>{ setMode(btn.dataset.mode);}));
+function setMode(mode){ if(state.mode===mode) return; state.mode=mode; moveToken++; state.isThinking=false; modeButtons.forEach(b=>{const active=b.dataset.mode===mode; b.classList.toggle('active',active); b.setAttribute('aria-pressed',String(active));}); clearBoard(); updateScoreboard(); }
+
+Restart button: restartBtn.addEventListener('click', ()=>clearBoard());
+Reset scores: resetScoresBtn.addEventListener('click', ()=>{scores[state.mode]={X:0,O:0,D:0}; updateScoreboard();});
+
+Initialize: setMode? Need initial mode two. Set aria-pressed on buttons in HTML maybe. clearBoard(); updateScoreboard(); updateStatus(); But clearBoard calls updateStatus; updateScoreboard separately. Ensure cells labels initialized. In clearBoard, updateCell sets label and text. Good.
+
+Need status class for draw: .status.draw {color:#e2e8f0}. For win maybe color winner? Could set class x/o/draw. If winner X/O. CSS #status.x etc. But if playerLabel Computer wins with O, status class o pink. Fine.
+
+Potential issue: In updateStatus, if state.isThinking true but currentPlayer O and gameOver false, shows thinking. Good.
+
+Need ensure after endGame cells disabled; clearBoard re-enables. If mode switch while game over, clearBoard enables.
+
+Could add winning line overlay? Not necessary. Highlight cells enough. Requirement highlight winning line: yes.
+
+Polish: Maybe show current turn with colored dot using status class. Could use ::before? Simpler text.
+
+Need no external libraries/network. Good.
+
+Let's consider minimax correctness in detail. getResult returns {winner,line} or {draw:true}. In minimax, if res && res.winner === 'O' return 10-depth; if X return depth-10; if !b.some(empty) return 0. But if draw result has winner null and board full, first two false then empty check returns 0. Good. If non-full no result continue.
+
+getBestMove: uses preference array. For each empty in preference order, simulate player O, score = minimax(b,'X',1). Since computer maximizing. bestScore initial -Infinity; if score > bestScore set. Ties keep earlier preferred. But what if a move with lower immediate depth but same final win? Depth handles faster wins: e.g., winning in 2 moves score 8 vs winning in 4 score 6, picks higher. Good.
+
+Could there be issue with minimax returning draw 0 for all moves; preference center/corners may choose corner that allows human to force loss? But if computer perfect and any move leads draw? In tic-tac-toe from some positions not all moves are drawing; some losing. Minimax scores will reflect: losing negative, drawing zero. It picks max (zero) among drawing moves. If multiple drawing moves, preference okay because all guarantee at least draw against perfect opponent? Wait minimax score 0 means if both play optimally from that move, result draw. But human may not play optimally; still computer won't lose if it continues optimal later. Choosing any move with minimax value >=0 is safe (cannot force loss). If multiple zero moves, all are drawing under perfect opponent; but some might allow human mistake to win? Computer will respond optimally after, so no loss. Good.
+
+But getBestMove only chooses first move based on minimax from current board. It doesn't consider that computer may later choose non-preferred losing among equal scores? Later calls also use same preference and max score; if a position has both drawing and losing moves, it picks draw (score 0 > negative). If all moves winning/drawing etc safe. Good.
+
+Need maybe add transposition table? Not needed.
+
+Potential issue: In two-player mode, after game over cells disabled. Restart button works. Keyboard number keys on board when gameOver: handleMove returns; but if cells disabled, keydown target may not be cell because focus lost? If user presses 1 while board container focused? e.target maybe body, closest .cell null. okay.
+
+Potential issue: Buttons with textContent '' and aria-label empty? labelFor includes empty. Good.
+
+Need ensure HTML buttons for mode have type="button" to avoid form submission (no form). Add.
+
+Let's write final code carefully. Need only one html block. No extra text. Ensure no syntax errors. Let's mentally parse JS.
+
+Full file:
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tic-Tac-Toe</title>
+<style>
+... 
+</style>
+</head>
+<body>
+<main class="app">
+ <h1>Tic-Tac-Toe</h1>
+ <section class="controls">
+  <div class="mode-toggle" role="group" aria-label="Game mode">
+   <button id="twoPlayersBtn" type="button" class="mode-btn active" data-mode="two" aria-pressed="true">2 Players</button>
+   <button id="computerBtn" type="button" class="mode-btn" data-mode="cpu" aria-pressed="false">vs Computer</button>
+  </div>
+  <div class="actions">
+    <button id="restartBtn" type="button" class="action primary">Restart</button>
+    <button id="resetScoresBtn" type="button" class="action secondary">Reset Scores</button>
+  </div>
+ </section>
+ <p id="status" class="status x" role="status" aria-live="polite"></p>
+ <div id="board" class="board" role="grid" aria-label="Tic Tac Toe board"></div>
+ <section class="scoreboard" aria-label="Score tally">
+  <div class="score-card" id="scoreX"><span class="score-name" id="nameX">Player 1</span><span class="score-value" id="valueX">0</span></div>
+...
+ </section>
+</main>
+<script>
+(() => { ... })();
+</script>
+</body>
+</html>
+```
+
+CSS: Need .action.primary etc. Use #restartBtn maybe. Let's define:
+.action{flex:1;border:0;border-radius:14px;padding:.72rem .9rem;font-weight:800;cursor:pointer;background:#334155;color:#e2e8f0;transition:...}
+.action:hover:not(:disabled){transform:translateY(-1px); filter:brightness(1.08)}
+.primary{background:linear-gradient(135deg,#22c55e,#16a34a); color:white;}
+.secondary{background:#334155}
+
+Mode buttons active gradient. Need focus-visible for all buttons. Use :focus-visible {outline...}. For .cell too.
+
+Status classes:
+.status.x{color:#7dd3fc} maybe brighter. .status.o{color:#f9a8d4}. .status.draw{color:#e2e8f0}. But if status text includes Player 1's turn, color X blue. Good.
+
+Scoreboard names dynamic. For draw name Draws.
+
+JS details:
+const boardEl = document.getElementById('board'); etc. Need get elements after DOM loaded; script at end so okay.
+
+Create cells: for loop. Set aria-label initially? clearBoard will update. But before clearBoard, cell text empty and label maybe undefined. Fine.
+
+clearBoard: state.board.fill(null); ... moveToken++; cells.forEach((cell,i)=>{cell.disabled=false; cell.classList.remove('win','filled'); updateCell(i);}); updateStatus();
+But updateCell uses state.board and sets aria-label. Good. It doesn't remove filled? clear does. If a cell had win class, removed.
+
+updateCell: const val=state.board[i]; cell.textContent=val || ''; cell.classList.toggle('x', val==='X'); ...; cell.setAttribute('aria-label', labelFor(i));
+labelFor uses state.board[i]. Good.
+
+getResult(b): for (const [a,b,c] of lines) { if (b[a] && b[a]===b[b] && b[a]===b[c]) return {winner:b[a], line:[a,b,c]}; } if (b.every(Boolean)) return {winner:null,line:null,draw:true}; return null;
+Variable name conflict: destructuring [a,b,c] shadows board parameter b? In JS function getResult(board) and for(const [a,b,c] of lines) okay inner b shadows outer but not used. But to avoid confusion use [i,j,k].
+
+endGame(result): state.gameOver=true; state.winner=result.winner || null; state.winLine = result.line ? [...result.line] : null; const s=currentScores(); if(state.winner){s[state.winner]++;} else {s.D++;} if(state.winLine) ...; cells.forEach(c=>c.disabled=true); updateScoreboard(); updateStatus();
+If draw, winner null. Good.
+
+placeMark: if invalid return false. state.board[index]=symbol; updateCell(index); const cell=cells[index]; cell.classList.remove('filled'); void cell.offsetWidth; cell.classList.add('filled'); const result=getResult(state.board); if(result){endGame(result);} else {state.currentPlayer=symbol==='X'?'O':'X'; updateStatus(); maybeScheduleComputer();} return true;
+Potential: If mode cpu and human clicks, placeMark toggles to O then schedule. Good.
+
+maybeScheduleComputer: if not cpu etc return. state.isThinking=true; moveToken++; const token=moveToken; updateStatus(); setTimeout(()=>{ if(token!==moveToken || state.gameOver || state.currentPlayer!=='O' || state.mode!=='cpu'){state.isThinking=false; return;} const idx=getBestMove(state.board,'O'); state.isThinking=false; if(idx!=null) placeMark(idx,'O'); }, 350);
+If getBestMove returns null (board full but not gameOver? impossible), isThinking false. Good.
+
+But note: moveToken++ in maybeScheduleComputer and clearBoard/mode switch invalidates pending timeouts. However when schedule sets token=moveToken, then if another schedule occurs before timeout? Could only happen if human moves while thinking? Guard prevents because state.isThinking true; but if restart increments token. Good. If mode switch increments token. Good.
+
+Potential issue: In maybeScheduleComputer after setting isThinking=true and updateStatus, then setTimeout. If user clicks Restart during delay, clearBoard sets isThinking=false and moveToken++. Timeout sees token mismatch returns without changing state (already false). Good.
+
+Keyboard handler: Need if e.key length? Use switch. For number keys, if e.target closest cell but maybe input? no inputs. Could allow number only when board focused? If target not cell, ignore. But if user tabs to restart and presses 1, no effect. Fine.
+const row=Math.floor(idx/3), col=idx%3; let next=null; switch(e.key){ case 'ArrowLeft': if(col>0) next=idx-1; break; ... } If next!==null {e.preventDefault(); cells[next].focus();} else if (/^[1-9]$/.test(e.key)) { e.preventDefault(); handleMove(Number(e.key)-1); }
+Could support numpad? e.key for numpad is '1' etc. Good.
+
+Mode set: function setMode(mode){ if(state.mode===mode) return; state.mode=mode; moveToken++; state.isThinking=false; modeButtons.forEach(btn=>{const active=btn.dataset.mode===mode; btn.classList.toggle('active',active); btn.setAttribute('aria-pressed', String(active));}); clearBoard(); updateScoreboard(); }
+clearBoard calls updateStatus. Good.
+
+Initialize: const initialMode='two'; state.mode=initialMode? Already default two. But modeButtons aria set in HTML. Need call clearBoard(); updateScoreboard(); Maybe status initially Player 1's turn. clearBoard does updateStatus. Good.
+
+Need ensure currentScores returns object; reset scores replaces scores[state.mode] = {X:0,O:0,D:0}; currentScores uses property lookup each time, okay. But if state.mode string, scores[state.mode]. Good.
+
+Potential issue with score labels in cpu mode: nameX You, nameO Computer. In two players Player 1/2. Draw Draws. updateScoreboard sets valueX etc. Use textContent.
+
+Could add title attributes? Not needed.
+
+Let's think about polished UI more: Maybe board cells have subtle inner shadow. Add box-shadow inset. .cell {box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 8px 16px rgba(0,0,0,.18);} Hover transform. Win animation pulse. Need keyframes pulse with box-shadow values. Ensure not too heavy.
+
+CSS:
+.cell { ... box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 8px 16px rgba(0,0,0,.18); }
+.cell:hover:not(:disabled):not(.win) { transform: translateY(-2px) scale(1.02); background:#334155; box-shadow:...}
+.cell.win { ... animation: winPulse 1s ease-in-out infinite alternate; }
+@keyframes winPulse { from { box-shadow: 0 0 0 2px rgba(34,197,94,.35), 0 0 18px rgba(34,197,94,.2); } to { box-shadow: 0 0 0 3px rgba(34,197,94,.6), 0 0 30px rgba(34,197,94,.35); } }
+But .cell.win also has background gradient. Good.
+
+Need disabled cells after game over: .cell:disabled {cursor:not-allowed; opacity:.8;} But winning cells should maybe not dim? If all disabled including win, opacity .8 okay. Could set .cell.win:disabled{opacity:1}. Add.
+
+Mode toggle active color. Use aria-pressed. Good.
+
+Potential issue: backdrop-filter may be unsupported but fine. No network.
+
+Let's consider if computer never lose when human can choose mode cpu and then click cell as O? We guard currentPlayer!=='X'. But what if state.currentPlayer becomes O due to bug or after restart? Restart sets X. Mode switch clearBoard sets X. Good. If two-player switched to cpu mid-game, clearBoard resets X. Good.
+
+Could there be a scenario in cpu mode where human clicks number key while computer thinking but cells not disabled; handleMove returns because isThinking true. Good.
+
+Need maybe prevent double click rapid before state update? placeMark synchronous; second click sees board occupied or currentPlayer O/isThinking. If first click triggers schedule, isThinking set synchronously after toggle? In placeMark: result null -> currentPlayer=O; updateStatus(); maybeScheduleComputer() sets isThinking true. So subsequent click guard returns. Good.
+
+Potential issue with setTimeout and state.isThinking false before placeMark? In timeout: const idx=getBestMove(...); state.isThinking=false; if(idx!=null) placeMark(idx,'O'); During getBestMove synchronous, no user interaction possible (JS single thread). After setting isThinking false then placeMark synchronously toggles to X. No gap for click because same call stack? Actually after timeout callback starts, JS runs until done; no events processed in between. So okay. Could set isThinking=false after placeMark but if placeMark schedules? It won't schedule because currentPlayer becomes X. But if getBestMove null and board not full? Not possible. Fine.
+
+Need maybe use requestAnimationFrame for pop animation? void offsetWidth works.
+
+Let's test mentally:
+Initial clearBoard: cells labels row col empty; status Player 1's turn class x. Scoreboard values 0 names Player 1/2/Draws.
+Click cell 0: placeMark X, updateCell adds filled, result null, currentPlayer O, updateStatus Player 2's turn class o. In two mode no schedule. Click cell 4 etc. Win line [0,1,2]: endGame winner X, scoreX++, cells win disabled, status Player 1 wins! class x. Restart clears.
+Switch vs Computer: setMode cpu, clearBoard, updateScoreboard names You/Computer. Status You's turn. Click cell 0: placeMark X -> currentPlayer O, schedule thinking status Computer is thinking... after delay getBestMove for board [X,null,...]. Let's see minimax from O with one X at corner. Best move should center (preference first empty in preference array? preference [4,0,2,6,8,1,3,5,7], 4 empty -> score maybe draw; bestScore -inf set 4. Other moves also draw maybe keep center. Good. placeMark O at 4, currentPlayer X. Human can continue. Computer perfect.
+
+If human wins? With perfect computer impossible if human starts? Actually if computer plays second and perfect, human cannot win. But if minimax bug? Let's verify tic-tac-toe: First player (X) with optimal play can force draw; second (O) cannot lose. So score O never loses in cpu mode unless user somehow moves as O or state corrupted. Good.
+
+But requirement computer must never lose, not necessarily win. Perfect draws if human perfect. Good.
+
+Could there be issue if human starts and plays optimally, computer chooses center/corners; draw. Score D increments. Good.
+
+Need maybe include "Computer is thinking…" status but updateStatus class? If state.isThinking true, currentPlayer O, status text thinking, className 'status o' (because code sets class before override? Let's implement carefully:
+function updateStatus(){ let text=''; if(state.gameOver){...} else { const label=playerLabel(state.currentPlayer); text = `${label}'s turn`; } if(!state.gameOver && state.isThinking) text='Computer is thinking…'; statusEl.textContent=text; const cls = state.gameOver ? (state.winner ? state.winner.toLowerCase() : 'draw') : (state.isThinking ? 'o' : state.currentPlayer.toLowerCase()); statusEl.className=`status ${cls}`;}
+Good.
+
+Need maybe if mode two and isThinking false always. Good.
+
+Potential issue: In endGame, cells disabled; updateStatus uses gameOver true. If winner X in cpu mode label You wins! But computer should never lose so not happen except bug. Fine.
+
+Let's consider adding a subtle winning line overlay using SVG? Not needed. Highlight cells enough. Could also add class to board 'finished'. Not necessary.
+
+Need ensure no external requests: no Google fonts, no images. Good.
+
+Now final answer must be only code block. Need not mention anything. Ensure code block starts ```html and ends ```. No extra text.
+
+Double-check JS syntax with template literals containing apostrophe? `It's a draw.` inside backticks okay. playerLabel returns 'You' etc. Status `${label}'s turn` okay. In HTML, no issue.
+
+Let's write full code in final. But before final, maybe think if there are hidden requirements: "Output only the full file in a single ```html code block." So final exactly one code block. Good.
+
+Potential improvements: Keyboard roving tabindex? If all cells tabbable, Tab order includes 9 cells then buttons; okay. Could be tedious but acceptable. Maybe implement roving tabindex to be polished: set first cell tabindex=0 others -1; arrow keys move focus and update tabindex; click sets tabindex. But if user tabs into board, only one cell focused. This is more grid-like. Should we implement? It adds complexity but manageable. Requirement keyboard playable; all tabbable simpler. Polished UI maybe roving better. Let's consider implementing roving to avoid 9 Tab stops. Need ensure initial focus? Not necessary. But if cells disabled at game over, tabindex irrelevant. During thinking enabled. Implementation:
+- In create cells: btn.tabIndex = i===0 ? 0 : -1;
+- function setRovingFocus(index){ cells.forEach((c,i)=>c.tabIndex=i===index?0:-1); }
+- On click/focus of cell, set roving to that index. But if click disabled? no. Add focus listener: cell.addEventListener('focus', ()=>setRovingFocus(idx)); However when arrow moves focus programmatically, focus event updates tabindex. Good. When Tab into board, focused cell has tabindex 0; others -1. If user clicks a cell with tabIndex -1? Clicking works and focus event sets it to 0. But before click, if all but one -1, can still click any because mouse doesn't require tabbable. Good.
+- In clearBoard: setRovingFocus(0).
+This is nice. Need ensure disabled cells not focusable; after game over disabled, tabindex maybe 0 on some but disabled prevents focus. New round re-enable and roving 0.
+
+Add in create: btn.tabIndex = i === 0 ? 0 : -1; cell.addEventListener('focus', () => setRovingFocus(idx)); But if focus event fires during clearBoard? okay.
+setRovingFocus loops cells, sets tabIndex. If called from focus handler while iterating? It changes tabindex of current and others; no issue. Could cause infinite loop? No.
+
+Arrow key: after computing next, e.preventDefault(); setRovingFocus(next); cells[next].focus(); Focus event will call setRovingFocus again but okay. Could just focus and let focus handler update. But if disabled? not during game over. Good.
+
+Number keys: handleMove; if move successful maybe keep focus on clicked cell? placeMark doesn't change focus. If number key pressed while focused on some cell, after move focus remains there. Fine. Could set roving to moved index? Not necessary.
+
+Need update clearBoard to call setRovingFocus(0). In create cells before listeners? okay.
+
+Potential issue: focus handler calls setRovingFocus which sets tabIndex of all cells; if called while user is tabbing, could affect Tab order but standard. Good.
+
+Let's include roving for polish.
+
+CSS for .cell:focus-visible outline. If tabindex -1 and focused via arrow, focus-visible may or may not show? Arrow key navigation should show focus. Since keyboard interaction, :focus-visible likely applies. Good.
+
+Need maybe add aria-describedby? Not necessary.
+
+Potential issue: role="grid" with buttons role="gridcell" but grid expects rows; we have flat 9 cells. Could use role="group" instead to avoid ARIA issues. But not critical. Maybe set board role="group". Simpler and valid: <div id="board" class="board" role="group" aria-label="Tic Tac Toe board">. Cells buttons with aria-label. Avoid grid semantics complexity. Use group. Good.
+
+Mode toggle role="group" okay. Buttons aria-pressed.
+
+Now think about computer never lose if user switches mode to cpu after some moves? We clearBoard, so no. If we preserved board and currentPlayer maybe could be O; but we reset. Good.
+
+Could add "Player vs Computer" where player can choose X/O? Not required. But if human always X first, computer never loses. Good.
+
+Let's ensure minimax doesn't accidentally prefer losing due to preference order with score > only: Suppose bestScore initially -Infinity. It iterates center first; if center move leads loss score -10+depth maybe -9. Later corner leads draw 0 -> update. If all moves lose, picks highest (least bad). Good.
+
+Potential issue in minimax: getResult returns {winner,line} for win; but if board full and also winning line? It checks lines first, so winner takes precedence. Good. In endGame, if result.winner null draw true. Good.
+
+Could optimize by using alpha-beta? Not needed. But ensure no stack overflow (depth <=9). Fine.
+
+Let's maybe add a small "thinking" animation to status? Could use CSS .status.thinking::after content '…' but text already includes ellipsis. No need.
+
+Potential issue: The pop animation on cell.filled uses transform scale, and hover also transform; when filled class remains, hover transform may be overridden by animation? Animation only runs once then ends; after animation, transform returns to CSS value (none) unless fill-mode? We don't set forwards, so after animation it reverts. Hover works. Good. But if cell has .filled and .win, win pulse box-shadow not transform. Good.
+
+Need remove filled class on new round. Yes.
+
+Potential issue: If a cell is clicked multiple times (occupied), placeMark returns false before adding filled? handleMove calls placeMark; placeMark checks board[index] return false. No animation. Good.
+
+Could add sound? No external, could use WebAudio but not required and maybe annoying. Skip.
+
+Let's draft final code now in mind:
+
+```
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tic-Tac-Toe</title>
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin:0; font-family:...; background:...; color:#e5e7eb; display:flex; align-items:center; justify-content:center; padding:1rem; }
+.app {...}
+...
+</style>
+</head>
+<body>
+<main class="app">
+...
+</main>
+<script>
+(() => {
+  const WIN_LINES = [...];
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const nameXEl = ...;
+  const modeButtons = Array.from(document.querySelectorAll('.mode-btn'));
+
+  const state = {...};
+  const scores = {...};
+  let moveToken = 0;
+  const cells = [];
+
+  for (let i=0;i<9;i++) { ... }
+
+  function setRovingFocus(index) { ... }
+  function labelFor(index) { ... }
+  function currentScores() { return scores[state.mode]; }
+  function playerLabel(symbol) {...}
+  function updateScoreboard() {...}
+  function updateStatus() {...}
+  function updateCell(index) {...}
+  function clearBoard() {...}
+  function getResult(board) {...}
+  function endGame(result) {...}
+  function maybeScheduleComputer() {...}
+  function placeMark(index, symbol) {...}
+  function handleMove(index) {...}
+  function minimax(board, current, depth) {...}
+  function getBestMove(board, player) {...}
+
+  cells.forEach(cell => { cell.addEventListener('click', ...); cell.addEventListener('focus', ...); });
+  boardEl.addEventListener('keydown', ...);
+  modeButtons.forEach(...);
+  document.getElementById('restartBtn').addEventListener('click', clearBoard);
+  document.getElementById('resetScoresBtn').addEventListener('click', () => {...});
+
+  function setMode(mode) {...}
+  // initialize? state.mode default two; but need update aria? HTML already. Could call setMode('two')? If setMode returns if same, won't updateScoreboard/clearBoard. So call clearBoard(); updateScoreboard();
+})();
+</script>
+```
+
+Need define setMode before event listeners? Function declarations hoisted within IIFE, okay. But modeButtons listener calls setMode defined later; function declaration hoisted. Good.
+
+In create cells loop, add focus listener after push? Could do inside loop:
+const btn=document.createElement('button'); ... boardEl.appendChild(btn); cells.push(btn); btn.addEventListener('click', () => handleMove(i)); btn.addEventListener('focus', () => setRovingFocus(i)); But handleMove defined later hoisted. Good.
+
+setRovingFocus uses cells array; during creation, if focus event? Not until after. okay.
+
+clearBoard calls updateCell for each cell; updateCell sets aria-label. It also toggles x/o false. Good.
+
+updateScoreboard: const s=currentScores(); nameXEl.textContent=playerLabel('X'); valueXEl.textContent=s.X; etc. Need refs:
+const scoreXValue = document.getElementById('valueX'); etc. Use ids.
+
+HTML scoreboard:
+<div class="score-card" id="scoreX"><span class="score-name" id="nameX">Player 1</span><span class="score-value" id="valueX">0</span></div>
+... valueO, nameO, scoreD nameDraws? Could static Draws. But updateScoreboard can set nameD too if needed. Use id nameD and valueD.
+
+CSS #scoreX .score-value etc. Good.
+
+Potential issue: In status class, if state.winner null draw, className 'status draw'. CSS .status.draw color neutral. If winner X/O, class x/o. Good.
+
+Let's write CSS fully:
+```
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+.app { width:min(92vw, 480px); background: rgba(15,23,42,.78); border:1px solid rgba(255,255,255,.12); box-shadow:0 24px 70px rgba(0,0,0,.45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius:28px; padding:clamp(1rem,3vw,1.75rem); }
+```
+
+Mode buttons:
+```
+.mode-btn { ... color:#cbd5e1; }
+.mode-btn:hover:not(.active) { background:rgba(255,255,255,.08); color:#f8fafc;}
+.mode-btn.active { background:linear-gradient(135deg,#38bdf8,#8b5cf6); color:white; box-shadow:0 8px 20px rgba(99,102,241,.25);}
+```
+
+Actions:
+```
+.actions{display:flex; gap:.6rem;}
+.action{...}
+.primary{background:linear-gradient(135deg,#22c55e,#16a34a); color:white; box-shadow:...}
+.secondary{background:#334155;}
+.action:hover { transform:translateY(-1px); filter:brightness(1.08);}
+```
+
+Status min-height to avoid layout shift. .status.x etc.
+
+Board cells: Use font-size clamp. Need ensure text centered. `display: grid; place-items:center;` maybe better than flex. Use aspect-ratio. If no support? Modern okay. Could fallback padding-bottom but not needed.
+
+```
+.cell { position:relative; width:100%; aspect-ratio:1/1; ... }
+```
+Grid item width auto. Good.
+
+Win animation keyframes:
+```
+@keyframes winPulse { from { box-shadow: 0 0 0 2px rgba(34,197,94,.35), 0 0 18px rgba(34,197,94,.2); } to { box-shadow: 0 0 0 3px rgba(34,197,94,.65), 0 0 32px rgba(34,197,94,.38); } }
+```
+
+Pop keyframes. Good.
+
+Media query maybe reduce padding:
+```
+@media (max-width:380px){ .board{gap:.45rem} .cell{border-radius:14px} .actions{flex-direction:column} }
+```
+Not necessary but okay.
+
+Now JS exact code:
+
+```
+const WIN_LINES = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+```
+
+State:
+```
+const state = {
+ board: Array(9).fill(null),
+ currentPlayer: 'X',
+ gameOver: false,
+ winner: null,
+ winLine: null,
+ mode: 'two',
+ isThinking: false
+};
+```
+
+Scores separate. Good.
+
+Create cells:
+```
+for (let i=0; i<9; i++) {
+ const btn = document.createElement('button');
+ btn.type='button';
+ btn.className='cell';
+ btn.dataset.index=String(i);
+ btn.tabIndex = i===0 ? 0 : -1;
+ boardEl.appendChild(btn);
+ cells.push(btn);
+ btn.addEventListener('click', () => handleMove(i));
+ btn.addEventListener('focus', () => setRovingFocus(i));
+}
+```
+
+setRovingFocus:
+```
+function setRovingFocus(index) {
+ cells.forEach((cell, i) => { cell.tabIndex = i === index ? 0 : -1; });
+}
+```
+Potential issue: If focus event on cell triggers setRovingFocus, and that changes tabIndex of currently focused element? It remains 0. Good.
+
+labelFor:
+```
+function labelFor(index) {
+ const row = Math.floor(index/3)+1;
+ const col = (index%3)+1;
+ const value = state.board[index];
+ return `Row ${row}, column ${col}, ${value ? value : 'empty'}`;
+}
+```
+
+updateCell:
+```
+function updateCell(index) {
+ const cell=cells[index];
+ const value=state.board[index];
+ cell.textContent=value || '';
+ cell.classList.toggle('x', value==='X');
+ cell.classList.toggle('o', value==='O');
+ cell.setAttribute('aria-label', labelFor(index));
+}
+```
+
+clearBoard:
+```
+function clearBoard() {
+ state.board.fill(null);
+ state.currentPlayer='X';
+ state.gameOver=false;
+ state.winner=null;
+ state.winLine=null;
+ state.isThinking=false;
+ moveToken++;
+ cells.forEach((cell, index) => {
+  cell.disabled=false;
+  cell.classList.remove('win','filled');
+  updateCell(index);
+ });
+ setRovingFocus(0);
+ updateStatus();
+}
+```
+
+getResult:
+```
+function getResult(board) {
+ for (const [a,b,c] of WIN_LINES) {
+  if (board[a] && board[a] === board[b] && board[a] === board[c]) return {winner:board[a], line:[a,b,c]};
+ }
+ if (board.every(Boolean)) return {winner:null, line:null, draw:true};
+ return null;
+}
+```
+
+endGame:
+```
+function endGame(result) {
+ state.gameOver=true;
+ state.winner=result.winner || null;
+ state.winLine = result.line ? [...result.line] : null;
+ const s=currentScores();
+ if (state.winner) s[state.winner]++; else s.D++;
+ if (state.winLine) state.winLine.forEach(i => cells[i].classList.add('win'));
+ cells.forEach(cell => cell.disabled=true);
+ updateScoreboard();
+ updateStatus();
+}
+```
+
+maybeScheduleComputer:
+```
+function maybeScheduleComputer() {
+ if (state.mode !== 'cpu' || state.gameOver || state.currentPlayer !== 'O') return;
+ state.isThinking = true;
+ moveToken++;
+ const token = moveToken;
+ updateStatus();
+ setTimeout(() => {
+  if (token !== moveToken || state.gameOver || state.currentPlayer !== 'O' || state.mode !== 'cpu') {
+   state.isThinking=false;
+   return;
+  }
+  const index = getBestMove(state.board, 'O');
+  state.isThinking=false;
+  if (index != null) placeMark(index, 'O');
+ }, 350);
+}
+```
+
+placeMark:
+```
+function placeMark(index, symbol) {
+ if (state.gameOver || index == null || state.board[index]) return false;
+ state.board[index]=symbol;
+ updateCell(index);
+ const cell=cells[index];
+ cell.classList.remove('filled');
+ void cell.offsetWidth;
+ cell.classList.add('filled');
+ const result=getResult(state.board);
+ if (result) { endGame(result); }
+ else {
+  state.currentPlayer = symbol === 'X' ? 'O' : 'X';
+  updateStatus();
+  maybeScheduleComputer();
+ }
+ return true;
+}
+```
+
+handleMove:
+```
+function handleMove(index) {
+ if (state.gameOver || state.isThinking) return;
+ if (state.mode === 'cpu' && state.currentPlayer !== 'X') return;
+ placeMark(index, state.currentPlayer);
+}
+```
+
+minimax:
+```
+function minimax(board, current, depth) {
+ const result = getResult(board);
+ if (result && result.winner === 'O') return 10 - depth;
+ if (result && result.winner === 'X') return depth - 10;
+ if (!board.some(cell => !cell)) return 0;
+
+ let best = current === 'O' ? -Infinity : Infinity;
+ for (let i=0;i<9;i++) {
+  if (board[i]) continue;
+  board[i]=current;
+  const score=minimax(board, current==='O'?'X':'O', depth+1);
+  board[i]=null;
+  best = current === 'O' ? Math.max(best,score) : Math.min(best,score);
+ }
+ return best;
+}
+```
+
+getBestMove:
+```
+function getBestMove(board, player) {
+ const preference=[4,0,2,6,8,1,3,5,7];
+ let bestScore=-Infinity;
+ let bestIndex=null;
+ for (const i of preference) {
+  if (board[i]) continue;
+  board[i]=player;
+  const score=minimax(board, player==='O'?'X':'O', 1);
+  board[i]=null;
+  if (score > bestScore) { bestScore=score; bestIndex=i; }
+ }
+ return bestIndex;
+}
+```
+
+Potential issue: getBestMove mutates board passed (state.board) temporarily but restores. Good. If no empty returns null.
+
+Keyboard handler:
+```
+boardEl.addEventListener('keydown', (event) => {
+ const cell = event.target.closest('.cell');
+ if (!cell) return;
+ const index = Number(cell.dataset.index);
+ let next=null;
+ switch(event.key){
+  case 'ArrowLeft': if(index%3>0) next=index-1; break;
+  case 'ArrowRight': if(index%3<2) next=index+1; break;
+  case 'ArrowUp': if(index>=3) next=index-3; break;
+  case 'ArrowDown': if(index<=5) next=index+3; break;
+ }
+ if(next !== null){ event.preventDefault(); setRovingFocus(next); cells[next].focus(); return; }
+ if(/^[1-9]$/.test(event.key)){ event.preventDefault(); handleMove(Number(event.key)-1); }
+});
+```
+
+If cell disabled, focus target not cell. If board focused? no. Good.
+
+Mode buttons:
+```
+modeButtons.forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+function setMode(mode) {
+ if (state.mode === mode) return;
+ state.mode = mode;
+ moveToken++;
+ state.isThinking=false;
+ modeButtons.forEach(btn => {
+  const active = btn.dataset.mode === mode;
+  btn.classList.toggle('active', active);
+  btn.setAttribute('aria-pressed', String(active));
+ });
+ clearBoard();
+ updateScoreboard();
+}
+```
+
+Reset scores:
+```
+document.getElementById('resetScoresBtn').addEventListener('click', () => {
+ scores[state.mode] = {X:0,O:0,D:0};
+ updateScoreboard();
+});
+```
+
+Initialize:
+```
+clearBoard();
+updateScoreboard();
+```
+But clearBoard calls updateStatus; updateScoreboard after. Good. However state.mode default two, modeButtons HTML active correct. If we want ensure aria-pressed set by JS? Could call `modeButtons.forEach(...)` initial but not needed. Maybe do:
+```
+setMode('two'); // returns because same, no clearBoard/updateScoreboard. So need separate init.
+clearBoard(); updateScoreboard();
+```
+
+Potential issue: In clearBoard, updateStatus uses playerLabel and currentScores? No score. Good.
+
+Need ensure `updateScoreboard` defined before called in endGame etc; function declarations hoisted. Good.
+
+Let's think about ARIA live status: role="status" aria-live polite. When computer thinking then move, updates. Good.
+
+Potential issue with disabled cells and focus: After game over, all disabled. If user presses Tab, board skipped. Restart button can be focused. Good.
+
+Could add `aria-disabled` instead of disabled to keep keyboard? Not needed.
+
+Now consider if minimax uses getResult which allocates arrays each call; trivial. But in getBestMove preference order with score > only: Suppose center move leads draw (0), corner also draw but maybe more winning chances against imperfect human. Preference center first, okay. If center occupied, corners before edges. Good.
+
+Could computer never lose if it always chooses center/corners on ties? Yes because minimax value 0 means safe under optimal play; preference doesn't change value. But wait: In tic-tac-toe, a move with minimax value 0 from current position guarantees at least draw assuming both play optimally thereafter. If computer later uses same strategy, it will maintain at least draw? Yes by induction if it always chooses max score >=0 when available. If all moves negative (losing) then cannot avoid loss; but such state shouldn't be reached if previous choices were safe and opponent perfect? Against imperfect opponent, could a safe move lead to a losing position because opponent makes non-optimal move that changes minimax value? Minimax value is worst-case over all opponent moves. If value 0, no matter what opponent does (including optimal), computer can force at least draw. So safe. Good.
+
+Potential issue: In getBestMove, if bestScore remains -Infinity because board full, returns null. But maybeScheduleComputer only called when not gameOver and currentPlayer O; if board full getResult would have ended game. So no.
+
+Let's consider adding a "New Round" after win automatically? Not required; restart button. Could auto delay new round? No, let user see highlight/score. Good.
+
+Potential issue: Score tally across rounds in two-player mode: If player 1 wins, scoreX increments. In cpu mode, X is You. Separate scores preserved when switching modes. Reset Scores resets current mode only. Is that okay? Requirement keep a score tally across rounds; yes. Could user expect reset all? Not specified. Current mode reset intuitive. Maybe label "Reset Scores" could be ambiguous but fine.
+
+Could add small note in UI? No need. But maybe if separate scores, switching modes shows different tallies. Good.
+
+Let's ensure no external network: backdrop-filter doesn't request. system fonts local. Good.
+
+Now final code block. Need be careful with quotes and escaping. Use double quotes in HTML attributes, single in JS where needed. Template literals okay.
+
+Double-check CSS selectors for status classes:
+```
+.status.x { color:#7dd3fc; }
+.status.o { color:#f9a8d4; }
+.status.draw { color:#e2e7eb; }
+```
+If status class includes 'status x' etc. Good.
+
+Scoreboard CSS:
+```
+#scoreX .score-value { color:#38bdf8; }
+#scoreO .score-value { color:#f472b6; }
+#scoreD .score-value { color:#e5e7eb; }
+```
+
+Maybe add `.score-card.active`? Not needed. Could highlight current player's score card with border based on currentPlayer. Polished: updateScoreboard could toggle active class on scoreX/O if not gameOver and mode two/cpu. But not required. Could implement easily:
+In updateStatus or updateScoreboard, set document.getElementById('scoreX').classList.toggle('active', !state.gameOver && state.currentPlayer==='X'); etc. CSS .score-card.active {border-color:rgba(56,189,248,.7); box-shadow...}. But if currentPlayer O in cpu thinking, active O. Nice. Need update after moves. Could add in updateStatus because it knows turn. Let's implement? More polish.
+
+Add CSS:
+```
+.score-card { transition:...; }
+.score-card.active { border-color: rgba(255,255,255,.35); box-shadow:0 0 18px rgba(99,102,241,.12); transform: translateY(-1px); }
+#scoreX.active { border-color:#38bdf8; box-shadow:0 0 18px rgba(56,189,248,.18);}
+#scoreO.active { border-color:#f472b6; box-shadow:0 0 18px rgba(244,114,182,.18);}
+```
+In updateStatus: after setting status, toggle active:
+```
+const scoreXCard=document.getElementById('scoreX'); ... maybe refs.
+scoreXCard.classList.toggle('active', !state.gameOver && state.currentPlayer==='X' && !(state.mode==='cpu' && state.isThinking));? If thinking currentPlayer O so X inactive. Good.
+scoreOCard.classList.toggle('active', !state.gameOver && state.currentPlayer==='O');
+```
+But if gameOver, no active. Draw no active. Need refs scoreXCard etc. Could get in updateStatus each time or define const. Define `const scoreXCard = document.getElementById('scoreX');` etc. Use in updateScoreboard? Not necessary. Add to updateStatus.
+
+However updateStatus called before DOM refs? It's function, refs defined at top after elements exist. Good.
+
+Potential issue: In clearBoard, updateStatus toggles active X. Good.
+
+Let's include this polish. Need ensure scoreXCard variable not conflict with valueXEl. Use `const scoreXCard = document.getElementById('scoreX');` etc.
+
+updateScoreboard only values/names. updateStatus handles active. But when resetScores, no need active change. When mode switch clearBoard updates status/active. Good.
+
+Add in updateStatus:
+```
+scoreXCard.classList.toggle('active', !state.gameOver && state.currentPlayer === 'X');
+scoreOCard.classList.toggle('active', !state.gameOver && state.currentPlayer === 'O');
+```
+If mode cpu and isThinking true currentPlayer O, active O. Good.
+
+Need if gameOver winner X, no active; maybe highlight winning score card? Could add `winner` class to score card. Not necessary but nice: In endGame after updateScoreboard/updateStatus, could toggle winner class on scoreX/O. But CSS not defined. Skip or implement:
+```
+scoreXCard.classList.toggle('win', state.gameOver && state.winner==='X'); ...
+```
+CSS .score-card.win {border-color:#22c55e; box-shadow...}. Could add. But updateStatus can handle? It knows gameOver/winner. Add classes active/win. Let's implement simple:
+In updateStatus after toggles:
+```
+scoreXCard.classList.toggle('win', state.gameOver && state.winner === 'X');
+scoreOCard.classList.toggle('win', state.gameOver && state.winner === 'O');
+```
+CSS `.score-card.win { border-color:#22c55e; box-shadow:0 0 18px rgba(34,197,94,.2); }` But if both active and win? gameOver false active. Good.
+
+Need ensure scoreDCard maybe not used for active/win. Could define but no need. For reset scores updateScoreboard only values. If we want draw card highlight on draw: `scoreDCard.classList.toggle('win', state.gameOver && !state.winner);` Add CSS same. Nice. Define scoreDCard.
+
+UpdateStatus code:
+```
+function updateStatus() {
+ let text;
+ if (state.gameOver) { text = state.winner ? `${playerLabel(state.winner)} wins!` : 'It’s a draw.'; } else { text = `${playerLabel(state.currentPlayer)}’s turn`; }
+ if (!state.gameOver && state.isThinking) text = 'Computer is thinking…';
+ statusEl.textContent = text;
+ const cls = state.gameOver ? (state.winner ? state.winner.toLowerCase() : 'draw') : (state.isThinking ? 'o' : state.currentPlayer.toLowerCase());
+ statusEl.className = `status ${cls}`;
+
+ scoreXCard.classList.toggle('active', !state.gameOver && state.currentPlayer === 'X');
+ scoreOCard.classList.toggle('active', !state.gameOver && state.currentPlayer === 'O');
+ scoreDCard.classList.toggle('active', false); // no active draw
+ scoreXCard.classList.toggle('win', state.gameOver && state.winner === 'X');
+ scoreOCard.classList.toggle('win', state.gameOver && state.winner === 'O');
+ scoreDCard.classList.toggle('win', state.gameOver && !state.winner);
+}
+```
+Use curly apostrophe? Could use straight to avoid encoding issues. `It's a draw.` and `${label}'s turn`. Fine.
+
+Need define scoreDCard. HTML id scoreD. Good.
+
+CSS `.score-card.win` maybe overrides active border. Put after active. If both not simultaneous except gameOver false/true. Good.
+
+Potential issue: In updateStatus, if state.isThinking true but mode two? isThinking always false in two. Good.
+
+Now check final code length okay. Need no comments? Could include minimal comments. Fine.
+
+Let's consider if `event.target.closest` works on button target; yes. If event.target is board div (e.g., keydown when board focused?) closest('.cell') null. Board not focusable unless tabindex? We didn't set board tabindex. So keydown only bubbles from cells. Good.
+
+Potential issue: Number keys while a cell has focus but disabled after game over? Disabled buttons don't receive focus, so no. If user somehow focuses enabled cell during thinking and presses number, handleMove returns due isThinking. Good.
+
+Could add `aria-live` for score changes? Not required. Status announces wins/draws. Score visual.
+
+Now think about "computer must never lose" maybe they expect computer plays as X if player chooses O? We don't allow choose side. But requirement doesn't say human starts. It just says play against computer (computer must never lose). Our implementation satisfies because computer is second and perfect. If user expects can play as X or O, not required. Could add a "Computer starts" toggle to be extra robust? More complexity. Not needed.
+
+But what if in vs Computer mode, human accidentally clicks cell while currentPlayer O due to keyboard number before schedule sets isThinking? Let's trace: handleMove -> placeMark -> result null -> currentPlayer='O'; updateStatus(); maybeScheduleComputer() synchronously sets isThinking=true. No asynchronous gap. So guard works.
+
+What if user uses mouse click on occupied cell after human move but before computer timeout? state.isThinking true, returns. Good.
+
+Potential issue: If user clicks Restart during computer thinking, clearBoard increments token and sets currentPlayer X. Timeout sees token mismatch and returns; isThinking already false. Good.
+
+Potential issue: If user switches mode during thinking, setMode increments token then clearBoard increments again? In setMode we do moveToken++ then clearBoard does moveToken++. Fine invalidates. state.isThinking=false in setMode and clearBoard. Good. Could double increment not problem. Maybe remove one to avoid confusion but okay.
+
+Potential issue: If user clicks Reset Scores during thinking, no token change; scores reset while computer still moves. That's okay? It might be weird if score resets mid-round before result. But round in progress; resetting scores doesn't affect board. Could allow. Not a problem.
+
+Could disable Reset Scores during game over? No need.
+
+Now let's maybe test minimax with simple scenario: Board X at 0, O to move. getBestMove preference center score? If center leads draw, bestIndex 4. Good.
+If board has winning line for O, e.g., [O,O,X,...], getBestMove iterates empty; if index 2 completes win, minimax returns 9 (depth1 -> 10-1=9). Other moves maybe lower. Picks 2 even if preference earlier? Suppose empty 4 also draw score 0, later 2 score 9 > update. Good.
+If board has immediate block needed: X at 0,1; O to move must play 2 else lose. Minimax for other moves returns negative (X wins depth maybe), for 2 returns 0 or positive. Picks 2. Good.
+
+Now final answer code. Ensure no accidental external URL in CSS? No. Use `backdrop-filter` okay. Use unicode ellipsis? Could use ASCII to be safe: 'Computer is thinking...'. Use straight apostrophe. Good.
+
+Let's write final with proper indentation. Need only one code block. Ensure closing tags. Final oververbosity 9 but user wants only file, so just code.
+
+Double-check HTML ids match JS:
+- boardEl id board
+- statusEl id status
+- nameX valueX nameO valueO nameD valueD? updateScoreboard uses nameD? Could set Draws static; but if we define refs maybe use. Let's include nameD and valueD.
+HTML:
+```
+<div class="score-card" id="scoreD"><span class="score-name">Draws</span><span class="score-value" id="valueD">0</span></div>
+```
+No need nameD ref if static. But updateScoreboard can set valueD only. If we want dynamic draw label? Not needed. Use `const valueDEl = document.getElementById('valueD');`.
+
+JS refs:
+```
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const nameXEl = document.getElementById('nameX');
+const valueXEl = document.getElementById('valueX');
+const nameOEl = document.getElementById('nameO');
+const valueOEl = document.getElementById('valueO');
+const valueDEl = document.getElementById('valueD');
+const scoreXCard = document.getElementById('scoreX');
+const scoreOCard = document.getElementById('scoreO');
+const scoreDCard = document.getElementById('scoreD');
+const modeButtons = Array.from(document.querySelectorAll('.mode-btn'));
+```
+
+updateScoreboard:
+```
+function updateScoreboard() {
+ const s=currentScores();
+ nameXEl.textContent=playerLabel('X');
+ valueXEl.textContent=s.X;
+ nameOEl.textContent=playerLabel('O');
+ valueOEl.textContent=s.O;
+ valueDEl.textContent=s.D;
+}
+```
+
+No nameD. Good.
+
+CSS for score-card.win: Need if draw card win, border green. Add `.score-card.win { border-color:#22c55e; box-shadow:0 0 18px rgba(34,197,94,.2); }` after active. If X/O win also color? Could keep green highlight for winning score card. Good.
+
+Potential issue: `.score-card.active` and `.score-card.win` both could apply if gameOver false/true mutually exclusive except draw? No.
+
+Now final code. Ensure JS IIFE closes `})();`. Good.
+
+Let's consider adding `<noscript>`? Not needed.
+
+One more thought: The computer never lose requirement might be tested by playing as first player? If they expect in vs Computer mode, maybe human can choose to go second? Our UI doesn't let them; human always X first. But if a tester wants to play O and have computer start, not possible. Requirement only says two modes: two players same device, and play against computer (computer must never lose). It doesn't specify who starts. Human starting is acceptable. But some might interpret "play against the computer" as either side? Not necessarily. To be safer, we could add a small option to choose who goes first in vs Computer mode, but ensure if human chooses X and computer O still perfect; if human chooses O and computer X starts, computer also never loses (perfect first can force win/draw). But adding choice increases UI complexity. Could implement automatically: In vs Computer mode, maybe let player choose side? Not required. If we add "Computer goes first" checkbox, need handle CPU move on new round if currentPlayer O? Actually if computer X starts, human O second; perfect computer cannot lose. But our current code assumes human is X and guard `state.mode==='cpu' && state.currentPlayer!=='X'` prevents human moving when currentPlayer O (computer). If we allow computer first as X, human would be O and guard wrong. Could generalize: store humanSymbol/computerSymbol based on mode/choice. But not needed. However to make robust if someone modifies? Not necessary.
+
+Could at least ensure in cpu mode human is always X by label "You (X)". Status says You's turn. Good.
+
+Potential issue with score labels: In cpu mode, nameX "You", nameO "Computer". If computer never loses, Computer score may still have wins if human mistakes; okay.
+
+Let's maybe add a small hint under status? Not needed.
+
+Now final. Ensure no analysis in final. Use code block only. Done.
+</think>
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic-Tac-Toe</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 38%),
+        radial-gradient(circle at bottom right, rgba(139, 92, 246, 0.22), transparent 35%),
+        #0f172a;
+      color: #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .app {
+      width: min(92vw, 480px);
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 28px;
+      padding: clamp(1rem, 3vw, 1.75rem);
+    }
+
+    h1 {
+      margin: 0 0 0.9rem;
+      text-align: center;
+      font-size: clamp(1.6rem, 5vw, 2.2rem);
+      letter-spacing: 0.04em;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 999px;
+      padding: 0.25rem;
+      gap: 0.25rem;
+    }
+
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      color: #cbd5e1;
+      padding: 0.68rem 0.75rem;
+      border-radius: 999px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .mode-btn:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+      color: white;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.25);
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .action {
+      flex: 1;
+      border: 0;
+      border-radius: 14px;
+      padding: 0.72rem 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: #334155;
+      color: #e2e8f0;
+      transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .action:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
+    .primary {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: white;
+      box-shadow: 0 10px 22px rgba(34, 197, 94, 0.22);
+    }
+
+    button:focus-visible,
+    .cell:focus-visible {
+      outline: 3px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
+    .status {
+      min-height: 1.7em;
+      text-align: center;
+      font-size: clamp(1rem, 3vw, 1.15rem);
+      font-weight: 800;
+      margin: 0.25rem 0 0.9rem;
+    }
+
+    .status.x { color: #7dd3fc; }
+    .status.o { color: #f9a8d4; }
+    .status.draw { color: #e5e7eb; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+    }
+
+    .cell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: clamp(2.4rem, 12vw, 4.2rem);
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 16px rgba(0, 0, 0, 0.18);
+    }
+
+    .cell:hover:not(:disabled):not(.win) {
+      transform: translateY(-2px) scale(1.02);
+      background: #334155;
+    }
+
+    .cell.x { color: #38bdf8; }
+    .cell.o { color: #f472b6; }
+
+    .cell.filled {
+      animation: pop 0.18s ease-out;
+    }
+
+    .cell.win {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.28), rgba(16, 185, 129, 0.18));
+      border-color: #22c55e;
+      animation: winPulse 1s ease-in-out infinite alternate;
+    }
+
+    .cell:disabled {
+      cursor: not-allowed;
+      opacity: 0.78;
+    }
+
+    .cell.win:disabled {
+      opacity: 1;
+    }
+
+    @keyframes pop {
+      from { transform: scale(0.65); }
+      to { transform: scale(1); }
+    }
+
+    @keyframes winPulse {
+      from {
+        box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35), 0 0 18px rgba(34, 197, 94, 0.2);
+      }
+      to {
+        box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.65), 0 0 32px rgba(34, 197, 94, 0.38);
+      }
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+    }
+
+    .score-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 0.75rem 0.5rem;
+      text-align: center;
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .score-card.active {
+      transform: translateY(-1px);
+    }
+
+    #scoreX.active {
+      border-color: rgba(56, 189, 248, 0.75);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.18);
+    }
+
+    #scoreO.active {
+      border-color: rgba(244, 114, 182, 0.75);
+      box-shadow: 0 0 18px rgba(244, 114, 182, 0.18);
+    }
+
+    .score-card.win {
+      border-color: #22c55e;
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.2);
+    }
+
+    .score-name {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-bottom: 0.25rem;
+    }
+
+    .score-value {
+      font-size: 1.6rem;
+      font-weight: 900;
+    }
+
+    #scoreX .score-value { color: #38bdf8; }
+    #scoreO .score-value { color: #f472b6; }
+    #scoreD .score-value { color: #e5e7eb; }
+
+    @media (max-width: 380px) {
+      .board { gap: 0.45rem; }
+      .cell { border-radius: 14px; }
+      .actions { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Tic-Tac-Toe</h1>
+
+    <section class="controls">
+      <div class="mode-toggle" role="group" aria-label="Game mode">
+        <button id="twoPlayersBtn" type="button" class="mode-btn active" data-mode="two" aria-pressed="true">2 Players</button>
+        <button id="computerBtn" type="button" class="mode-btn" data-mode="cpu" aria-pressed="false">vs Computer</button>
+      </div>
+
+      <div class="actions">
+        <button id="restartBtn" type="button" class="action primary">Restart</button>
+        <button id="resetScoresBtn" type="button" class="action secondary">Reset Scores</button>
+      </div>
+    </section>
+
+    <p id="status" class="status x" role="status" aria-live="polite"></p>
+
+    <div id="board" class="board" role="group" aria-label="Tic Tac Toe board"></div>
+
+    <section class="scoreboard" aria-label="Score tally">
+      <div class="score-card" id="scoreX">
+        <span class="score-name" id="nameX">Player 1</span>
+        <span class="score-value" id="valueX">0</span>
+      </div>
+
+      <div class="score-card" id="scoreO">
+        <span class="score-name" id="nameO">Player 2</span>
+        <span class="score-value" id="valueO">0</span>
+      </div>
+
+      <div class="score-card" id="scoreD">
+        <span class="score-name">Draws</span>
+        <span class="score-value" id="valueD">0</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const WIN_LINES = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+      ];
+
+      const boardEl = document.getElementById('board');
+      const statusEl = document.getElementById('status');
+      const nameXEl = document.getElementById('nameX');
+      const valueXEl = document.getElementById('valueX');
+      const nameOEl = document.getElementById('nameO');
+      const valueOEl = document.getElementById('valueO');
+      const valueDEl = document.getElementById('valueD');
+
+      const scoreXCard = document.getElementById('scoreX');
+      const scoreOCard = document.getElementById('scoreO');
+      const scoreDCard = document.getElementById('scoreD');
+
+      const modeButtons = Array.from(document.querySelectorAll('.mode-btn'));
+
+      const state = {
+        board: Array(9).fill(null),
+        currentPlayer: 'X',
+        gameOver: false,
+        winner: null,
+        winLine: null,
+        mode: 'two',
+        isThinking: false
+      };
+
+      const scores = {
+        two: { X: 0, O: 0, D: 0 },
+        cpu: { X: 0, O: 0, D: 0 }
+      };
+
+      let moveToken = 0;
+      const cells = [];
+
+      for (let i = 0; i < 9; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cell';
+        btn.dataset.index = String(i);
+        btn.tabIndex = i === 0 ? 0 : -1;
+
+        boardEl.appendChild(btn);
+        cells.push(btn);
+
+        btn.addEventListener('click', () => handleMove(i));
+        btn.addEventListener('focus', () => setRovingFocus(i));
+      }
+
+      function setRovingFocus(index) {
+        cells.forEach((cell, i) => {
+          cell.tabIndex = i === index ? 0 : -1;
+        });
+      }
+
+      function labelFor(index) {
+        const row = Math.floor(index / 3) + 1;
+        const col = (index % 3) + 1;
+        const value = state.board[index];
+        return `Row ${row}, column ${col}, ${value ? value : 'empty'}`;
+      }
+
+      function currentScores() {
+        return scores[state.mode];
+      }
+
+      function playerLabel(symbol) {
+        if (state.mode === 'cpu') {
+          return symbol === 'X' ? 'You' : 'Computer';
+        }
+        return symbol === 'X' ? 'Player 1' : 'Player 2';
+      }
+
+      function updateScoreboard() {
+        const s = currentScores();
+
+        nameXEl.textContent = playerLabel('X');
+        valueXEl.textContent = s.X;
+
+        nameOEl.textContent = playerLabel('O');
+        valueOEl.textContent = s.O;
+
+        valueDEl.textContent = s.D;
+      }
+
+      function updateStatus() {
+        let text;
+
+        if (state.gameOver) {
+          text = state.winner ? `${playerLabel(state.winner)} wins!` : "It's a draw.";
+        } else {
+          text = `${playerLabel(state.currentPlayer)}'s turn`;
+        }
+
+        if (!state.gameOver && state.isThinking) {
+          text = 'Computer is thinking...';
+        }
+
+        statusEl.textContent = text;
+
+        const cls = state.gameOver
+          ? (state.winner ? state.winner.toLowerCase() : 'draw')
+          : (state.isThinking ? 'o' : state.currentPlayer.toLowerCase());
+
+        statusEl.className = `status ${cls}`;
+
+        scoreXCard.classList.toggle('active', !state.gameOver && state.currentPlayer === 'X');
+        scoreOCard.classList.toggle('active', !state.gameOver && state.currentPlayer === 'O');
+        scoreDCard.classList.toggle('active', false);
+
+        scoreXCard.classList.toggle('win', state.gameOver && state.winner === 'X');
+        scoreOCard.classList.toggle('win', state.gameOver && state.winner === 'O');
+        scoreDCard.classList.toggle('win', state.gameOver && !state.winner);
+      }
+
+      function updateCell(index) {
+        const cell = cells[index];
+        const value = state.board[index];
+
+        cell.textContent = value || '';
+        cell.classList.toggle('x', value === 'X');
+        cell.classList.toggle('o', value === 'O');
+        cell.setAttribute('aria-label', labelFor(index));
+      }
+
+      function clearBoard() {
+        state.board.fill(null);
+        state.currentPlayer = 'X';
+        state.gameOver = false;
+        state.winner = null;
+        state.winLine = null;
+        state.isThinking = false;
+        moveToken++;
+
+        cells.forEach((cell, index) => {
+          cell.disabled = false;
+          cell.classList.remove('win', 'filled');
+          updateCell(index);
+        });
+
+        setRovingFocus(0);
+        updateStatus();
+      }
+
+      function getResult(board) {
+        for (const [a, b, c] of WIN_LINES) {
+          if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+            return { winner: board[a], line: [a, b, c] };
+          }
+        }
+
+        if (board.every(Boolean)) {
+          return { winner: null, line: null, draw: true };
+        }
+
+        return null;
+      }
+
+      function endGame(result) {
+        state.gameOver = true;
+        state.winner = result.winner || null;
+        state.winLine = result.line ? [...result.line] : null;
+
+        const s = currentScores();
+
+        if (state.winner) {
+          s[state.winner]++;
+        } else {
+          s.D++;
+        }
+
+        if (state.winLine) {
+          state.winLine.forEach(index => cells[index].classList.add('win'));
+        }
+
+        cells.forEach(cell => cell.disabled = true);
+
+        updateScoreboard();
+        updateStatus();
+      }
+
+      function maybeScheduleComputer() {
+        if (state.mode !== 'cpu' || state.gameOver || state.currentPlayer !== 'O') return;
+
+        state.isThinking = true;
+        moveToken++;
+        const token = moveToken;
+
+        updateStatus();
+
+        setTimeout(() => {
+          if (token !== moveToken || state.gameOver || state.currentPlayer !== 'O' || state.mode !== 'cpu') {
+            state.isThinking = false;
+            return;
+          }
+
+          const index = getBestMove(state.board, 'O');
+          state.isThinking = false;
+
+          if (index != null) {
+            placeMark(index, 'O');
+          }
+        }, 350);
+      }
+
+      function placeMark(index, symbol) {
+        if (state.gameOver || index == null || state.board[index]) return false;
+
+        state.board[index] = symbol;
+        updateCell(index);
+
+        const cell = cells[index];
+        cell.classList.remove('filled');
+        void cell.offsetWidth;
+        cell.classList.add('filled');
+
+        const result = getResult(state.board);
+
+        if (result) {
+          endGame(result);
+        } else {
+          state.currentPlayer = symbol === 'X' ? 'O' : 'X';
+          updateStatus();
+          maybeScheduleComputer();
+        }
+
+        return true;
+      }
+
+      function handleMove(index) {
+        if (state.gameOver || state.isThinking) return;
+        if (state.mode === 'cpu' && state.currentPlayer !== 'X') return;
+
+        placeMark(index, state.currentPlayer);
+      }
+
+      function minimax(board, current, depth) {
+        const result = getResult(board);
+
+        if (result && result.winner === 'O') return 10 - depth;
+        if (result && result.winner === 'X') return depth - 10;
+        if (!board.some(cell => !cell)) return 0;
+
+        let best = current === 'O' ? -Infinity : Infinity;
+
+        for (let i = 0; i < 9; i++) {
+          if (board[i]) continue;
+
+          board[i] = current;
+          const score = minimax(board, current === 'O' ? 'X' : 'O', depth + 1);
+          board[i] = null;
+
+          best = current === 'O' ? Math.max(best, score) : Math.min(best, score);
+        }
+
+        return best;
+      }
+
+      function getBestMove(board, player) {
+        const preference = [4, 0, 2, 6, 8, 1, 3, 5, 7];
+        let bestScore = -Infinity;
+        let bestIndex = null;
+
+        for (const i of preference) {
+          if (board[i]) continue;
+
+          board[i] = player;
+          const score = minimax(board, player === 'O' ? 'X' : 'O', 1);
+          board[i] = null;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestIndex = i;
+          }
+        }
+
+        return bestIndex;
+      }
+
+      boardEl.addEventListener('keydown', event => {
+        const cell = event.target.closest('.cell');
+        if (!cell) return;
+
+        const index = Number(cell.dataset.index);
+        let next = null;
+
+        switch (event.key) {
+          case 'ArrowLeft':
+            if (index % 3 > 0) next = index - 1;
+            break;
+          case 'ArrowRight':
+            if (index % 3 < 2) next = index + 1;
+            break;
+          case 'ArrowUp':
+            if (index >= 3) next = index - 3;
+            break;
+          case 'ArrowDown':
+            if (index <= 5) next = index + 3;
+            break;
+        }
+
+        if (next !== null) {
+          event.preventDefault();
+          setRovingFocus(next);
+          cells[next].focus();
+          return;
+        }
+
+        if (/^[1-9]$/.test(event.key)) {
+          event.preventDefault();
+          handleMove(Number(event.key) - 1);
+        }
+      });
+
+      function setMode(mode) {
+        if (state.mode === mode) return;
+
+        state.mode = mode;
+        moveToken++;
+        state.isThinking = false;
+
+        modeButtons.forEach(btn => {
+          const active = btn.dataset.mode === mode;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+
+        clearBoard();
+        updateScoreboard();
+      }
+
+      modeButtons.forEach(btn => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+
+      document.getElementById('restartBtn').addEventListener('click', clearBoard);
+
+      document.getElementById('resetScoresBtn').addEventListener('click', () => {
+        scores[state.mode] = { X: 0, O: 0, D: 0 };
+        updateScoreboard();
+      });
+
+      clearBoard();
+      updateScoreboard();
+    })();
+  </script>
+</body>
+</html>
+```
+
+Prediction Stats:
+  Stop Reason: eosFound
+  Tokens/Second: 38.22
+  Time to First Token: 1.056s
+  Prompt Tokens: 178
+  Predicted Tokens: 25592
+  Total Tokens: 25770
+

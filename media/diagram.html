@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#fff;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:#191919}
+.wrap{width:1200px;padding:40px 40px 32px;box-sizing:border-box}
+h1{font-size:26px;margin:0 0 6px}
+p.sub{margin:0 0 28px;color:#666;font-size:16px}
+.row{display:flex;align-items:stretch;gap:0}
+.box{border:2px solid #257de0;border-radius:14px;padding:16px 18px;width:200px;box-sizing:border-box;background:#f4f8fe}
+.box.mac{border-color:#191919;background:#fafafa;width:390px}
+.box b{display:block;font-size:17px;margin-bottom:6px}
+.box span{font-size:14px;color:#444;line-height:1.4}
+.arrow{flex:1;display:flex;align-items:center;justify-content:center;font-size:28px;color:#666;min-width:34px}
+.inner{margin-top:10px;display:flex;gap:8px}
+.chip{white-space:nowrap;font-size:12.5px;border:1px solid #ccc;border-radius:999px;padding:4px 10px;background:#fff}
+.note{margin-top:26px;font-size:14px;color:#666}
+</style></head><body><div class="wrap">
+<h1>How we ran the comparison</h1>
+<p class="sub">One prompt. Five models. One model in memory at a time.</p>
+<div class="row">
+  <div class="box"><b>1. Same prompt</b><span>"Build a complete tic-tac-toe game in one HTML file." Same context size for each model.</span></div>
+  <div class="arrow">→</div>
+  <div class="box mac"><b>2. Mac Studio (shared with CI)</b><span>LM Studio loads one model, generates, then unloads it. A run starts only when no CI job is active.</span>
+    <div class="inner"><span class="chip">Muse Glimmer</span><span class="chip">Qwen 3.8 Flash</span><span class="chip">Qwen4</span></div>
+    <div class="inner"><span class="chip">Mistral 5 Nano</span><span class="chip">Inkling 2 Mini</span></div></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>3. Automated play</b><span>A script plays every possible game against each computer opponent.</span></div>
+  <div class="arrow">→</div>
+  <div class="box"><b>4. Review and metrics</b><span>Claude Opus reviews the code. Grafana records speed, power and memory.</span></div>
+</div>
+<p class="note">The models run locally. No prompt or code leaves the machine during generation.</p>
+</div></body></html>
