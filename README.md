@@ -2,7 +2,7 @@
 
 At Grover, a Mac Studio builds our mobile apps. We moved that work in-house from a hosted CI service to cut cost and build time. Renç Sarıdoğan describes the move in [this post](https://www.linkedin.com/posts/rencsaridogan_in-our-continuous-effort-to-enhance-cicd-ugcPost-7210920162999390209-G3oS).
 
-The builds do not use the machine all day. We now study how to use the idle time for AI research with models that run on the machine itself. This repository holds the first comparison: 5 open-weight models got the same prompt, and we measured the speed, the cost in power and memory, and the quality of the result.
+The builds do not use the machine all day. We now study how to use the idle time for AI research with models that run on the machine itself. This repository holds the first comparison: 5 open-weight models got the same prompt, and we measured the speed, the cost in power and memory, and the quality of the result. We then ran the 3 models that fit in 48 GB on a MacBook Pro with the same prompt. The [laptop section](#the-same-test-on-a-laptop) compares the 2 machines.
 
 ![How the comparison ran](media/diagram.png)
 
@@ -113,22 +113,73 @@ The green line is the power of the whole machine. The yellow line is the GPU. Fr
 
 The low block between Qwen 3.8 and Qwen4 is a model download, with no generation. The block between Mistral and the long Inkling run is a first Inkling attempt with the wrong context size (1 million tokens). We stopped that attempt and do not count it.
 
+## The same test on a laptop
+
+The second machine is a MacBook Pro with an Apple M5 Pro and 48 GB of unified memory, on AC power. It ran LM Studio 0.4.32 with the same llama.cpp engine version (2.89.0). The prompt, the 32 768-token context and the order of one model at a time did not change. A script ([`tools/bench-machine.sh`](tools/bench-machine.sh)) ran the 3 models without a person at the keyboard and recorded power with `macmon`.
+
+Only 3 of the 5 models fit in 48 GB. Mistral 5 Nano (63 GB) and Qwen 3.8 Flash Next (90 GB) are too large. The 4-bit Qwen4 build (37 GB) is also too large, so the laptop used a 3-bit community build (`IQ3_XXS`, 30.5 GB).
+
+![Laptop results](media/charts-laptop.png)
+
+| Model | Machine | Time | Tokens | Speed | Power | Energy | Computer never loses | Opus score |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen4 35B-A3B | Mac Studio (4-bit) | 62 s | 4 024 | 65.4 tok/s | 49 W | 0.8 Wh | No | 4 of 10 |
+| Qwen4 35B-A3B | Laptop (3-bit) | 87 s | 5 211 | 59.7 tok/s | 42 W | 1.0 Wh | Cannot tell: the game freezes | 3 of 10 |
+| Muse Glimmer | Mac Studio | 179 s | 4 290 | 24.1 tok/s | 104 W | 5.2 Wh | Yes | 7 of 10 |
+| Muse Glimmer | Laptop | 308 s | 4 627 | 15.0 tok/s | 46 W | 3.9 Wh | No, it loses almost every game | 2 of 10 |
+| Inkling 2 Mini | Mac Studio | 4 075 s | 27 595 | 6.8 tok/s | 77 W | 87.2 Wh | Yes | 9 of 10 |
+| Inkling 2 Mini | Laptop | 2 692 s | 32 076 | 11.9 tok/s | 45 W | 33.7 Wh | Yes, 0 losses in 569 games | 9 of 10 |
+
+Power on both machines is the macmon `all_power` value during the generation.
+
+### Speed and energy
+
+The laptop generated 9% slower than the Mac Studio with Qwen4 and 38% slower with Muse Glimmer. With Muse Glimmer, the laptop drew less than half the power (46 W against 104 W), so it used less energy for the game (3.9 Wh against 5.2 Wh).
+
+Inkling 2 Mini was faster on the laptop: 11.9 tok/s against 6.8 tok/s. The laptop GPU drew 30 W during this run. On the Mac Studio, the GPU drew less than 15 W, and most of the work ran on the CPU. Both machines used the same llama.cpp version, so the difference comes from the GPU or the driver. We did not find the exact cause.
+
+### Game quality
+
+The same model gave very different games on the 2 runs. Muse Glimmer went from a correct game to a broken one. The models use random sampling, so each run gives different code, and one run per model cannot rank the models.
+
+#### Qwen4 35B-A3B (laptop)
+
+The search logic is correct this time. But in the computer mode, the game disables the empty cells while the computer "thinks" and never enables them again. After the first computer move, the human cannot play. The 2-player mode works. A restart during the computer turn also lets an old computer move land on the new board.
+
+![Qwen4 on the laptop: the board freezes after the first computer move](media/laptop-qwen4-play.gif)
+
+#### Muse Glimmer (laptop)
+
+The minimax search keeps the lower score where it must keep the higher score, so the computer always picks its worst move. It lost 2 997 of 3 000 random games. The board also shows as one column, and the status line names the wrong winner.
+
+![Muse Glimmer on the laptop: the computer plays its worst move](media/laptop-muse-play.gif)
+
+#### Inkling 2 Mini (laptop)
+
+Inkling gave the best game on both machines. It passed every test: 0 losses in the full search and in 3 000 random games, and a clean board after each restart.
+
+![Inkling 2 Mini on the laptop](media/laptop-inkling-play.gif)
+
 ## What we learned
 
 - The length of the reasoning decides the time more than the speed of the model. Qwen 3.8 Flash Next generates 1.6 times faster than Muse Glimmer, but it took 3.7 times longer because it wrote 6 times more tokens.
 - The fastest result was not a usable result. Qwen4 finished in 62 s, and its game breaks the one rule that the prompt marks as a must.
-- A small model is not always a fast model. Inkling 2 Mini has the same size in memory as Muse Glimmer (18 GB), but it ran mostly on the CPU and took 23 times longer.
-- A test that plays the game finds defects that a code review can miss. The Muse defect and the Qwen4 defect both look correct in a quick read.
-- One run per model is a small sample. The models use random sampling, so a second run can give different code.
+- A small model is not always a fast model. Inkling 2 Mini has the same size in memory as Muse Glimmer (18 GB), but on the Mac Studio it ran mostly on the CPU and took 23 times longer.
+- A laptop can do this work. The M5 Pro was 9% to 38% slower than the M2 Ultra on 2 models, faster on the third, and it used less energy for each game.
+- A test that plays the game finds defects that a code review can miss. The Muse defects and the Qwen4 defects all look correct in a quick read.
+- One run per model is a small sample. Muse Glimmer wrote a correct game on one machine and a broken game on the other. Inkling 2 Mini was the only model that gave a correct game on both runs.
 
 ## Files
 
 | Path | Content |
 | --- | --- |
-| [`games/`](games) | The HTML file that each model wrote, unchanged. Open one in a browser to play. |
+| [`games/`](games), [`games/laptop/`](games/laptop) | The HTML file that each model wrote, unchanged, from the Mac Studio and from the laptop. Open one in a browser to play. |
+| [`results/`](results) | The numbers for each machine (`results.json`, `results-laptop.json`) and the test output. |
 | [`results/transcripts/`](results/transcripts) | The full output of each model, with its reasoning. |
 | [`tools/run.sh`](tools/run.sh) | Loads one model, sends the prompt and records the metrics. |
-| [`tools/test.js`](tools/test.js) | Plays each game and counts the losses. Needs `jsdom`. |
+| [`tools/bench-machine.sh`](tools/bench-machine.sh) | Runs the 3 laptop models one after the other, with power samples. |
+| [`tools/summarize.py`](tools/summarize.py) | Turns the run files into a results file. Test: `tools/test_summarize.py`. |
+| [`tools/test.js`](tools/test.js) | Plays each game and counts the losses. Needs `jsdom`. Set `GAMES_DIR=games/laptop` for the laptop games. |
 | [`tools/gif.js`](tools/gif.js) | Records one game against the computer as a GIF. Needs Google Chrome and `ffmpeg`. |
 | [`tools/charts.js`](tools/charts.js), [`tools/shot.js`](tools/shot.js) | Draw the charts and render them to PNG. |
 

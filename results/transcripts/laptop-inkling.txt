@@ -1,0 +1,1954 @@
+
+The user wants a complete tic-tac-toe game as a single self-contained HTML file. Requirements:
+- 3x3 board playable by mouse and keyboard
+- Two modes: two players on the same device, and play against computer (computer must never lose)
+- Show whose turn it is
+- Detect wins and draws
+- Highlight winning line
+- Score tally across rounds
+- Restart button
+- Output only the full file in a single ```html code block
+
+Let me design this carefully.
+
+Features:
+- Mode selector: Two Players / vs Computer
+- Computer must never lose: use minimax algorithm (perfect play). When computer is X or O depending on who user plays. Let user be X (first player) and computer O, or allow choosing? Keep it simple: user plays X, computer plays O. Actually for "computer must never lose", minimax with perfect play means if user plays perfectly, draw; otherwise computer wins. That's fine — "never lose" means computer never loses, which minimax satisfies.
+
+Actually to be safe, implement full minimax. If user is O and computer X... Let's just make user always X and computer O, computer second. Or let user choose whether they go first? Keep it simple but polished: mode toggle buttons. In vs-computer mode, user is X (first), computer is O.
+
+Actually, let me make it slightly better: in vs-computer mode, the user plays X and goes first. Score tally: X wins, O wins, draws. In two-player mode, X wins / O wins / draws. In vs computer, show "You" wins / "Computer" wins / draws.
+
+Keyboard play: cells focusable (buttons), tab to move, enter/space to select. Also arrow keys to navigate the board would be nice. Let's implement: each cell is a <button>, arrow keys move focus, Enter/Space selects. Also keys 1-9 maybe. Keep focus management simple.
+
+Win detection: check 8 lines. Highlight winning cells with a class and maybe draw an SVG line over the board. A line across the winning line would be polished. I can use an SVG overlay with a line drawn over the board. Compute coordinates based on cell positions. Simpler: highlight cells with glow + animate. Also draw an SVG line: board is a grid; overlay SVG with viewBox 0 0 300 300 (or use percentage). Lines: rows at y = 16.67%, 50%, 83.33%; cols x same; diagonals. Draw line with stroke, animated stroke-dashoffset. Nice touch.
+
+Score tally: three stats — X wins, O wins, Draws (or "You", "Computer", "Draws" in vs computer). Persist in-session only (no localStorage needed, but could use it — self-contained, network requests not allowed; localStorage is fine but keep it simple, in-memory).
+
+Restart button: resets current round board (not score) — label "Restart Round"? Requirement: "a restart button" — restart the game. I'll have a "Restart" button that resets board and starts a new round, keeping score. Maybe also "Reset Scores"? Could add small reset scores button. Keep it: Restart Round button, and a small "Reset scores" link. That's polished.
+
+Also mode toggle: "Two Players" and "vs Computer" segmented control. Switching mode resets board (and maybe scores? keep scores but note). Switching mode resets board and scores? Hmm — score tally "across rounds" implies persist across rounds within a mode. I'll reset scores when mode changes to avoid confusion, and note that.
+
+Turn indicator: "X's turn", "O's turn", "Computer thinking…", "X wins!", "Draw!", etc.
+
+Computer move: after user move, disable input, show "Computer thinking…" with small delay for polish (e.g., 400-700ms), then compute minimax and place.
+
+Minimax: standard. Score: X = 10, O = 1, draw 0? Wait, computer must never lose. If user is X and computer is O, minimax for O: maximize O's score. If draw possible, O takes draw (never loses). Good.
+
+Also handle when user is... only X. Fine.
+
+Let me write the minimax:
+
+function minimax(board, isMax, aiPlayer) — with aiPlayer = 'O'.
+
+Actually simpler: standard minimax from computer's perspective.
+
+```js
+const WIN_LINES = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+function winner(board) {
+  for (const [a,b,c] of WIN_LINES) {
+    if (board[a] && board[a]===board[b] && board[a]===board[c]) return { winner: board[a], line:[a,b,c] };
+  }
+  return null;
+}
+
+function isFull(board) { return board.every(v => v); }
+
+function minimax(board, depth, isMaximizing) {
+  const w = winner(board);
+  if (w) return w.winner === 'O' ? 10 - depth : (w.winner === 'X' ? depth - 10 : 0);
+  if (isFull(board)) return 0;
+  if (isMaximizing) {
+    let best = -Infinity;
+    for (let i=0;i<9;i++) if(!board[i]) {
+      board[i]='O';
+      best = Math.max(best, minimax(board, depth+1, false));
+      board[i]=null;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i=0;i<9;i++) if(!board[i]) {
+      board[i]='X';
+      best = Math.min(best, minimax(board, depth+1, true));
+      board[i]=null;
+    }
+    return best;
+  }
+}
+
+function bestMove(board) {
+  let bestScore = -Infinity, move = -1;
+  for (let i=0;i<9;i++) if(!board[i]) {
+    board[i]='O';
+    const score = minimax(board, 0, false);
+    board[i]=null;
+    if (score > bestScore) { bestScore = score; move = i; }
+  }
+  return move;
+}
+```
+
+That's fine.
+
+UI design: dark gradient background, card with glass effect, title, mode segmented control, status pill, scoreboard (three stat chips), 3x3 grid of cells with hover/focus styles, SVG overlay for win line, restart button. Nice typography — use system font stack (no external fonts). Colors: X = cyan/teal, O = coral/orange. Animations: cell pop-in, win line draw.
+
+SVG overlay: absolutely positioned over board grid, pointer-events none. viewBox "0 0 300 300", preserveAspectRatio="none"? Better: use viewBox 0 0 3 3 with lines in cell-center coordinates. Cell centers at (col+0.5, row+0.5). Lines:
+- Row r: from (0.1, r+0.5) to (2.9, r+0.5) — or (0.5,r+0.5) to (2.5,...). Extend slightly beyond centers: from (0.15, r+0.5) to (2.85, r+0.5).
+- Col c: (c+0.5, 0.15) to (c+0.5, 2.85).
+- Diagonal: (0.15,0.15) to (2.85,2.85); anti: (0.15,2.85) to (2.85,0.15).
+
+Stroke width ~0.12, round linecap, animated via stroke-dasharray. With viewBox 0 0 3 3 and vector-effect non-scaling? Keep simple: stroke-width 0.14, no vector-effect.
+
+Line coordinates from line index:
+line 0: row 0 → y=0.5
+line 1: row 1 → y=1.5
+line 2: row 2 → y=2.5
+line 3: col 0 → x=0.5
+line 4: col 1 → x=1.5
+line 5: col 2 → x=2.5
+line 6: diag main: (0.5,0.5)-(2.5,2.5)? Use (0.15,0.15)-(2.85,2.85).
+line 7: anti: (0.15,2.85)-(2.85,0.15).
+
+Compute in JS: given line array, determine orientation.
+
+Status pill shows turn: "Your turn (X)" / "Two players · X to move" / "Computer thinking…" / result.
+
+Keyboard: cells are <button class="cell">, arrow key navigation: on keydown in grid, move focus among buttons. Enter/Space triggers click natively on buttons. Also allow number keys 1-9. Also "R" restarts? Maybe. Keep arrows + buttons.
+
+Turn indicator with a little animated dot.
+
+Score chips: "You" / "Computer" in vs-computer mode; "X" / "O" in two-player. Use data-driven labels.
+
+Mode switching: resets board and scores? I'll reset board; keep scores? Simpler: reset scores too, with title note. Actually let me keep scores persistent across rounds within the same mode; on mode change, reset scores to 0 with a subtle note. That's reasonable.
+
+Also add subtle confetti? No, keep tasteful. Maybe a win pulse animation.
+
+Let me also handle the "computer never loses" requirement clearly: minimax perfect. Add comment.
+
+Now write the code.
+
+Structure:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe</title>
+<style> ... </style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Tic<span>Tac</span>Toe</h1>
+    <div class="mode-switch" role="tablist">
+      <button id="modeTwo" class="mode-btn active">Two Players</button>
+      <button id="modeCpu" class="mode-btn">vs Computer</button>
+    </div>
+  </header>
+
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">X's turn</span></div>
+
+  <div class="scoreboard">
+    <div class="chip"><span class="chip-label" id="labelX">X</span><span class="chip-value" id="scoreX">0</span></div>
+    <div class="chip draws"><span class="chip-label">Draws</span><span class="chip-value" id="scoreD">0</span></div>
+    <div class="chip"><span class="chip-label" id="labelO">O</span><span class="chip-value" id="scoreO">0</span></div>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" role="grid" aria-label="Tic tac toe board">
+      <!-- cells generated -->
+      <svg class="win-line" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true"><line id="winLine" x1="0" y1="0" x2="0" y2="0"/></svg>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="restartBtn" class="btn primary">Restart Round</button>
+    <button id="resetScoresBtn" class="btn ghost">Reset Scores</button>
+  </div>
+  <p class="hint">Keyboard: Tab to a cell, use arrow keys to move, Enter to play.</p>
+</main>
+<script> ... </script>
+</body>
+</html>
+```
+
+Hmm, SVG overlay inside board — board is grid; SVG absolute inset 0. Cells need position relative? Board position relative. Cells z-index 1? Actually cells need clicks; SVG pointer-events none, so fine. Put SVG after cells.
+
+Cell generation in JS: create 9 buttons with class cell, inner span with mark text.
+
+Cell content: "X" / "O" text or SVG? Text styled nicely is fine. Use font-weight 800. X in teal, O in orange/coral. Draw X with CSS? Text is fine and simpler. Maybe use pseudo-elements for nicer X? Keep text with drop shadow.
+
+Cell pop animation: @keyframes pop { 0%{transform:scale(.4);opacity:0} 70%{transform:scale(1.15)} 100%{transform:scale(1);opacity:1} }.
+
+Win highlight: cells in line get class .win with glow + background tint. Also draw the line.
+
+Status dot color changes: teal for X turn, orange for O turn, gray for draw/over.
+
+Mode switch behavior: sets mode, resets board (new round), resets scores? I'll reset scores too. Also update labels: two-player: "X", "O"; vs computer: "You", "Computer". And status text: "Your turn (X)" vs "X's turn".
+
+Turn logic:
+- currentPlayer = 'X'
+- vs computer: after user's X move, if round not over, setTimeout computer move 350–650ms.
+- Status text updates.
+
+Scoring: when round ends, increment scoreX/scoreO/draws; update DOM with a little bump animation.
+
+Restart round: clear board, currentPlayer='X', remove win classes, clear SVG line, update status. If vs computer and current player... always X first, so if user is X and computer O, fine.
+
+Reset scores: zero chips.
+
+Keyboard: board keydown handler:
+```js
+board.addEventListener('keydown', e => {
+  const cells = [...board.querySelectorAll('.cell')];
+  const idx = cells.indexOf(document.activeElement);
+  if (idx === -1) return;
+  let next = null;
+  const r = Math.floor(idx/3), c = idx%3;
+  if (e.key === 'ArrowRight' && c < 2) next = idx+1;
+  else if (e.key === 'ArrowLeft' && c > 0) next = idx-1;
+  else if (e.key === 'ArrowDown' && r < 2) next = idx+3;
+  else if (e.key === 'ArrowUp' && r > 0) next = idx-3;
+  else if (e.key >= '1' && e.key <= '9') next = parseInt(e.key)-1; // hmm, keydown then also Enter? number keys could directly play
+  ...
+});
+```
+Number keys: let's make 1-9 play immediately. Enter/Space handled natively by button. Arrow keys move focus. Prevent default on arrows to avoid scroll.
+
+Also disable cells when round over or when computer's turn: set aria-disabled and class, and guard in click handler.
+
+Let me write JS:
+
+```js
+const WIN_LINES = [...];
+const boardEl = document.getElementById('board');
+const statusText = document.getElementById('statusText');
+const statusDot = document.querySelector('.status .dot');
+let cells = [];
+let board = Array(9).fill(null);
+let current = 'X';
+let mode = 'two'; // 'two' | 'cpu'
+let scores = { X:0, O:0, D:0 };
+let over = false;
+let cpuThinking = false;
+
+function buildCells() {
+  boardEl.querySelectorAll('.cell').forEach(c => c.remove());
+  // but SVG must remain; use a separate container? 
+}
+```
+
+Careful: board contains SVG; if I remove cells via querySelectorAll('.cell').forEach(remove) that's fine, SVG remains. But appending cells after SVG means cells would be stacked above SVG? Z-index: give SVG z-index above cells but pointer-events none. Actually line should be drawn over cells. Order: cells appended, then SVG stays in DOM... if I append cells after SVG, they come after SVG in DOM → cells paint above SVG. Better: keep SVG as last child; insert cells before SVG: boardEl.insertBefore(cell, svgEl). Or set z-index: cells z-index 1, svg z-index 2 with pointer-events none. Simplest: CSS .board > .cell { position: relative; z-index: 1; } .win-line { position:absolute; inset:0; z-index:2; pointer-events:none; }. Then order doesn't matter.
+
+Build cells once at init (not rebuild): create 9 buttons once, append before svg (or rely on z-index).
+
+Render:
+
+```js
+function render() {
+  cells.forEach((cell, i) => {
+    const v = board[i];
+    cell.querySelector('span').textContent = v || '';
+    cell.classList.toggle('x', v==='X');
+    cell.classList.toggle('o', v==='O');
+    cell.disabled = over || cpuThinking || (mode==='cpu' && current==='O');
+    cell.setAttribute('aria-label', ...);
+  });
+}
+```
+
+Hmm, cell.disabled prevents focus via Tab — in keyboard play, if all cells disabled during computer turn that's fine. But disabled buttons can't receive focus; that's OK.
+
+Wait — keyboard users: after user clicks a cell, focus is on that cell which becomes disabled (since computer turn). Focus lost to body. Better to keep cells focusable but guard clicks, and set aria-disabled. Let's not use `disabled`; use class 'locked' and guard in handlers, keep aria-disabled="true". Then focus remains. Good for accessibility.
+
+Actually keep it simple but robust: cells never disabled attribute; guard logic in handler:
+
+```js
+function playable(i) {
+  return !over && !cpuThinking && !board[i] && !(mode==='cpu' && current==='O');
+}
+```
+
+Keyboard activation: Enter/Space on focused cell triggers click → guard handles.
+
+Status update function:
+
+```js
+function setStatus(text, who) {
+  statusText.textContent = text;
+  statusDot.className = 'dot ' + (who || '');
+}
+```
+
+who: 'x' | 'o' | 'draw' | ''.
+
+Place mark:
+
+```js
+function place(i, player) {
+  board[i] = player;
+  const cell = cells[i];
+  const span = cell.querySelector('span');
+  span.textContent = player;
+  span.classList.remove('pop'); void span.offsetWidth; span.classList.add('pop');
+  cell.classList.toggle('x', player==='X');
+  cell.classList.toggle('o', player==='O');
+}
+```
+
+Round flow:
+
+```js
+function onCellClick(i) {
+  if (!playable(i)) return;
+  place(i, current);
+  const w = winner(board);
+  if (w) return endRound(w.winner, w.line);
+  if (isFull(board)) return endRound(null, null); // draw
+  current = current==='X' ? 'O' : 'X';
+  updateStatus();
+  if (mode==='cpu' && current==='O') {
+    cpuThinking = true; updateStatus();
+    setTimeout(cpuMove, 420 + Math.random()*380);
+  }
+}
+
+function cpuMove() {
+  const move = bestMove([...board]);
+  place(move, 'O');
+  cpuThinking = false;
+  const w = winner(board);
+  if (w) return endRound(w.winner, w.line);
+  if (isFull(board)) return endRound(null, null);
+  current = 'X';
+  updateStatus();
+}
+```
+
+updateStatus:
+
+```js
+function updateStatus() {
+  if (over) return;
+  if (cpuThinking) { setStatus('Computer thinking…', 'o'); return; }
+  const label = current==='X' ? (mode==='cpu' ? 'Your turn' : "X's turn") : (mode==='cpu' ? 'Computer' : "O's turn");
+  ...
+}
+```
+
+Hmm, in vs-cpu, current 'O' means computer's turn, handled by cpuThinking. So status for 'O' in two-player: "O's turn".
+
+endRound:
+
+```js
+function endRound(w, line) {
+  over = true;
+  if (w) {
+    scores[w]++;
+    line.forEach(i => cells[i].classList.add('win'));
+    drawWinLine(line);
+    setStatus(w==='X' ? (mode==='cpu'?'You win!':'X wins!') : (mode==='cpu'?'Computer wins!':'O wins!'), w==='X'?'x':'o');
+  } else {
+    scores.D++;
+    setStatus('Draw — nice match!', 'draw');
+  }
+  renderScores();
+}
+```
+
+drawWinLine(line): compute coords, set line attributes, add class 'show' to trigger animation.
+
+```js
+function drawWinLine(line) {
+  const [a,b,c] = line;
+  // determine orientation
+  let x1,y1,x2,y2;
+  const r = i => Math.floor(i/3), cIdx = i => i%3;
+  if (a%3===0 && b%3===1 && c%3===2) { // row
+    const row = Math.floor(a/3); x1=0.18; y1=x2=0; y1=x2=row+0.5; x2=2.82; y2=row+0.5;
+  } else if ...
+```
+
+Simpler: if a,b,c differ by 1 → row. Differ by 3 → col. Else diagonals: if a===0 && b===4 && c===8 main diag; else anti.
+
+```js
+let x1,y1,x2,y2;
+if (a===0&&b===4&&c===8) { x1=0.16;y1=0.16;x2=2.84;y2=2.84; }
+else if (a===2&&b===4&&c===6) { x1=0.16;y1=2.84;x2=2.84;y2=0.16; }
+else if (b-a===1) { const row=Math.floor(a/3); x1=0.16;y1=row+0.5;x2=2.84;y2=row+0.5; }
+else { const col=a%3; x1=col+0.5;y1=0.16;x2=col+0.5;y2=2.84; }
+line.setAttribute('x1', x1); ...
+```
+
+Animate: CSS .win-line line { stroke-dasharray: 4; stroke-dashoffset: 4; transition: stroke-dashoffset .45s ease; } .win-line.show line { stroke-dashoffset: 0; }. Path length up to ~3.8; dasharray 4 covers.
+
+Draw line with gradient? Use stroke with color matching winner: X → teal, O → orange. Set stroke via style.
+
+renderScores: set text, add bump class.
+
+Restart round:
+
+```js
+function newRound() {
+  board = Array(9).fill(null);
+  current = 'X'; over = false; cpuThinking = false;
+  cells.forEach(cell => { cell.classList.remove('x','o','win'); cell.querySelector('span').textContent=''; cell.setAttribute('aria-label', ...) });
+  svgLine.style.opacity = 0; // or remove show class
+  winSvg.classList.remove('show');
+  updateStatus();
+}
+```
+
+Mode switch:
+
+```js
+function setMode(m) {
+  mode = m;
+  scores = {X:0,O:0,D:0}; renderScores();
+  labelX.textContent = m==='cpu' ? 'You' : 'X';
+  labelO.textContent = m==='cpu' ? 'Computer' : 'O';
+  modeTwoBtn.classList.toggle('active', m==='two');
+  modeCpuBtn.classList.toggle('active', m==='cpu');
+  newRound();
+}
+```
+
+Also status text function with mode:
+
+```js
+function turnText() {
+  if (mode==='cpu') return current==='X' ? 'Your turn — you are X' : 'Computer is thinking…';
+  return current==='X' ? "X's turn" : "O's turn";
+}
+```
+
+For cpuThinking, show "Computer thinking…".
+
+Edge: In cpu mode, after user moves and round continues, current='O', cpuThinking=true → status "Computer thinking…". Good. After cpuMove, current='X', cpuThinking=false → "Your turn — you are X". Good.
+
+Status dot colors: X → teal (#5eead4-ish), O → coral (#fda4af?). Let's pick palette:
+
+- bg: deep navy gradient (#0b1020 → #141a2e)
+- card: rgba glass
+- X color: #22d3ee (cyan)
+- O color: #fb923c (orange) or #f472b6 pink. Orange/cyan contrast nicely.
+
+Fonts: system stack: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif". No external requests.
+
+Board styling: gap 10px, aspect-ratio 1, cells with subtle border, radius 18px, hover lift, focus-visible outline.
+
+Win cells: background tinted with winner color at low alpha + box-shadow inset, span color brighter.
+
+Score chips: pill cards.
+
+Buttons: primary gradient, ghost outline.
+
+Responsive: max-width 440px app.
+
+Also small detail: "Restart" should also reset round mid-CPU-thinking? If user hits restart while a setTimeout pending, guard: store timeout id, clear on newRound. Yes, important. Also if restart pressed during cpu thinking, the pending timeout would fire and place a move. So clearTimeout in newRound and in setMode. Also guard in cpuMove: if not cpuThinking or over, return. Let's do both.
+
+Also, when user clicks cell that's not playable (e.g., occupied or locked), ignore (maybe subtle shake? skip).
+
+aria-live for status: role="status" aria-live="polite".
+
+Title header: "Tic Tac Toe" with gradient text.
+
+Score bump animation: .bump { animation: bump .4s }.
+
+Let me also add a small "best of" info? Skip; keep clean.
+
+Now write the final HTML carefully. Also make sure no external requests: no fonts, no CDNs. Good.
+
+Cell aria-labels: `Cell ${i+1}, ${board[i] ? board[i]+' placed' : 'empty'}`. Keep simple: `Cell ${i+1}`.
+
+Also add keyboard hint line.
+
+Write CSS:
+
+```css
+* { box-sizing: border-box; margin:0; padding:0; }
+body { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; background: radial-gradient(1200px 800px at 20% 0%, #1b2440 0%, #0b1020 55%), #0b1020; font-family: ...; color:#e5e9f2; }
+.app { width:min(460px, 100%); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border:1px solid rgba(255,255,255,.09); border-radius:24px; padding:28px; backdrop-filter: blur(10px); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+```
+
+Header: h1 centered, gradient text.
+
+Mode switch: segmented control with pill background.
+
+```css
+.mode-switch { display:flex; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:999px; padding:4px; gap:4px; }
+.mode-btn { flex:1; border:0; background:transparent; color:#aab3c5; padding:8px 10px; border-radius:999px; cursor:pointer; font-weight:600; transition:...; }
+.mode-btn.active { background: linear-gradient(135deg,#22d3ee,#818cf8); color:#081018; }
+```
+
+Status pill: centered, dot with pulse animation.
+
+Scoreboard: 3 chips in a row.
+
+Board: display:grid; grid-template-columns:repeat(3,1fr); gap:12px; position:relative; aspect-ratio:1; padding:14px; background: rgba(0,0,0,.25); border-radius:20px; border:1px solid rgba(255,255,255,.07);
+
+Cells: border-radius:14px; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.08); font-size: clamp(2.4rem, 10vw, 3.4rem); font-weight:800; cursor:pointer; transition transform .15s, background .2s; display flex center; color: transparent? No — mark color applied via class.
+
+Cell:hover:not(:disabled) { transform: translateY(-2px); background brighter; border-color: rgba(255,255,255,.2) }
+Cell focus-visible: outline: 3px solid #22d3ee; outline-offset 2px.
+
+Cell.x span { color:#22d3ee; text-shadow:0 0 18px rgba(34,211,238,.45); }
+Cell.o span { color:#fb923c; text-shadow:0 0 18px rgba(251,146,60,.45); }
+
+Cell.win { border-color: currentColor? } Better: .cell.win { background: rgba(34,211,238,.12); } .cell.win.o { background: rgba(251,146,60,.12); } plus glow box-shadow.
+
+Hmm, win class on cell plus x/o class: .cell.win.x { background: rgba(34,211,238,.14); box-shadow: inset 0 0 0 1px rgba(34,211,238,.5), 0 0 24px rgba(34,211,238,.25); }
+
+SVG win line: position absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:3; opacity:0; transition opacity .2s. .show { opacity:1 } line { stroke:#fff; stroke-width:.13; stroke-linecap:round; stroke-dasharray:4; stroke-dashoffset:4; transition: stroke-dashoffset .5s ease .1s; filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); } .show line { stroke-dashoffset:0 }.
+
+Set stroke color dynamically: winLine.style.stroke = winner==='X' ? '#67e8f9' : '#fdba74'.
+
+Buttons:
+
+```css
+.btn { font: inherit; font-weight:700; padding:12px 18px; border-radius:12px; cursor:pointer; transition: transform .15s, box-shadow .2s; }
+.btn.primary { border:0; color:#081018; background:linear-gradient(135deg,#22d3ee,#818cf8); box-shadow: 0 8px 24px rgba(56,189,248,.35); }
+.btn.primary:hover { transform: translateY(-1px); box-shadow:0 12px 28px rgba(56,189,248,.45); }
+.btn.ghost { background:transparent; color:#aab3c5; border:1px solid rgba(255,255,255,.14); }
+```
+
+Controls: flex gap.
+
+Hint: small text center, color #7c869c.
+
+Score chips:
+
+```css
+.scoreboard { display:grid; grid-template-columns: repeat(3,1fr); gap:10px; }
+.chip { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:10px; text-align:center; }
+.chip-label { font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:#8b94a9; }
+.chip-value { font-size:1.6rem; font-weight:800; }
+```
+
+Draws chip middle with a divider style.
+
+Status:
+
+```css
+.status { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px 16px; border-radius:999px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); font-weight:600; }
+.dot { width:10px; height:10px; border-radius:50%; background:#64748b; }
+.dot.x { background:#22d3ee; box-shadow:0 0 10px #22d3ee; animation:pulse 1.2s infinite; }
+.dot.o { background:#fb923c; ... }
+.dot.draw { background:#a78bfa; }
+.dot.win? same as x/o.
+```
+
+JS details — careful with the SVG line animation: removing/adding class. In newRound: winSvg.classList.remove('show'); winLine.setAttribute('x1',0)... set stroke-dashoffset via CSS only.
+
+Also reset: cells remove x/o/win; span textContent=''; span class remove pop.
+
+Now the minimax performance: trivial.
+
+One more consideration: "computer must never lose" — with user going first (X) and computer perfect O, result is either computer win or draw. Good. Also allow user to be O? Not necessary.
+
+Hmm, but maybe let user choose to play first or second? That adds complexity; skip. In cpu mode, user is X and goes first.
+
+Number key play: in keydown on board, if key in 1..9 and playable → place. Also allow Enter/Space native.
+
+Edge: clicking a disabled-looking cell: guard playable().
+
+Let me also add small "X" / "O" legend? Not needed.
+
+Also the score labels in cpu mode: "You" and "Computer". Draws middle.
+
+Let me write the full file now.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tic Tac Toe</title>
+<style>
+  :root {
+    --bg:#0b1020;
+    --panel: rgba(255,255,255,.06);
+    --stroke: rgba(255,255,255,.09);
+    --text:#e8ecf5;
+    --muted:#8b94a9;
+    --x:#22d3ee;
+    --o:#fb923c;
+    --accent:#818cf8;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body {
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(129,140,248,.22), transparent 60%),
+      radial-gradient(800px 600px at 90% 110%, rgba(34,211,238,.16), transparent 55%),
+      var(--bg);
+  }
+  ...
+</style>
+```
+
+Then body and script. Let me now write everything concretely.
+
+Also I should double check the win-line SVG viewBox coordinates with preserveAspectRatio="none" — the board is square (aspect-ratio 1) so no distortion issue anyway.
+
+Cell markup: `<button class="cell" type="button"><span></span></button>`.
+
+Status text in two-player mode: "X's turn" / "O's turn". In cpu mode: "Your turn" / "Computer thinking…".
+
+After round over in cpu mode, status: "You win!" / "Computer wins!" / "Draw!". In two-player: "X wins!" etc.
+
+Also add round number? Maybe "Round 3" small text. Nice touch: keep rounds count. Add small caption in header "Round N". Sure — cheap. Actually keep it minimal; skip round counter... It adds polish; include small "Round N" chip next to scoreboard? I'll skip to avoid clutter. Actually, a tiny round counter under the header is nice. Hmm. Keep it out; requirements don't ask.
+
+Write the JS with careful DOM refs.
+
+One more thing: `aria-live="polite"` on status container.
+
+Prevent arrow-key scrolling: e.preventDefault() when arrow key handled.
+
+Let me write final code now, then review.
+
+Full JS:
+
+```js
+(function () {
+  'use strict';
+
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  const boardEl = document.getElementById('board');
+  const winSvg = document.getElementById('winSvg');
+  const winLine = document.getElementById('winLine');
+  const statusText = document.getElementById('statusText');
+  const statusDot = document.getElementById('statusDot');
+  const scoreEls = { X: document.getElementById('scoreX'), O: document.getElementById('scoreO'), D: document.getElementById('scoreD') };
+  const labelX = document.getElementById('labelX');
+  const labelO = document.getElementById('labelO');
+  const modeTwoBtn = document.getElementById('modeTwo');
+  const modeCpuBtn = document.getElementById('modeCpu');
+  const restartBtn = document.getElementById('restartBtn');
+  const resetScoresBtn = document.getElementById('resetScoresBtn');
+
+  let board, current, mode = 'two', scores, over, cpuThinking, cpuTimer;
+  const cells = [];
+
+  // build cells
+  for (let i = 0; i < 9; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cell';
+    btn.setAttribute('role', 'gridcell');
+    btn.innerHTML = '<span></span>';
+    btn.addEventListener('click', () => onCell(i));
+    cells.push(btn);
+    boardEl.insertBefore(btn, winSvg);
+  }
+
+  function newState() {
+    board = Array(9).fill(null);
+    current = 'X';
+    over = false;
+    cpuThinking = false;
+    if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+  }
+
+  // ... functions
+```
+
+Wait — newState resets scores? No, separate.
+
+newRound:
+```js
+function newRound() {
+  newState();
+  cells.forEach((cell, i) => {
+    cell.classList.remove('x','o','win');
+    cell.querySelector('span').textContent = '';
+    cell.classList.remove('locked');
+    cell.setAttribute('aria-disabled', 'false');
+    cell.setAttribute('aria-label', 'Cell ' + (i+1));
+  });
+  winSvg.classList.remove('show');
+  winLine.style.strokeDashoffset = 4; // ensure hidden state before next draw? CSS handles via class removal
+  updateStatus();
+}
+```
+
+Actually dashoffset: when class removed, CSS sets dashoffset 4 (hidden). When .show added, 0. Fine, no inline style needed.
+
+updateStatus:
+```js
+function updateStatus() {
+  if (over) return;
+  if (cpuThinking) { setStatus('Computer thinking…', 'o'); return; }
+  if (mode === 'cpu') {
+    setStatus(current === 'X' ? 'Your turn' : 'Computer', current === 'X' ? 'x' : 'o');
+  } else {
+    setStatus(current === 'X' ? "X's turn" : "O's turn", current === 'X' ? 'x' : 'o');
+  }
+}
+```
+
+In two-player mode current can be O and not cpuThinking — fine.
+
+setStatus:
+```js
+function setStatus(text, who) {
+  statusText.textContent = text;
+  statusDot.className = 'dot' + (who ? ' ' + who : '');
+}
+```
+
+onCell:
+```js
+function onCell(i) {
+  if (!playable(i)) return;
+  place(i, current);
+  const w = winner(board);
+  if (w) return endRound(w.winner, w.line);
+  if (isFull(board)) return endRound(null, null);
+  current = other(current);
+  syncLocks();
+  if (mode === 'cpu' && current === 'O') {
+    cpuThinking = true;
+    syncLocks();
+    updateStatus();
+    cpuTimer = setTimeout(cpuMove, 450 + Math.random() * 450);
+  } else {
+    updateStatus();
+  }
+}
+```
+
+syncLocks: cells get class 'locked' when not playable; set aria-disabled.
+
+```js
+function syncLocks() {
+  cells.forEach((cell, i) => {
+    const ok = playable(i);
+    cell.classList.toggle('locked', !ok);
+    cell.setAttribute('aria-disabled', String(!ok));
+  });
+}
+
+function playable(i) {
+  return !over && !cpuThinking && !board[i] && !(mode === 'cpu' && current === 'O');
+}
+```
+
+cpuMove:
+```js
+function cpuMove() {
+  cpuTimer = null;
+  if (over) return;
+  const move = bestMove(board.slice());
+  place(move, 'O');
+  cpuThinking = false;
+  const w = winner(board);
+  if (w) return endRound(w.winner, w.line);
+  if (isFull(board)) return endRound(null, null);
+  current = 'X';
+  syncLocks();
+  updateStatus();
+}
+```
+
+endRound:
+```js
+function endRound(w, line) {
+  over = true;
+  cpuThinking = false;
+  if (cpuTimer) { clearTimeout(cpuTimer); cpuTimer = null; }
+  syncLocks();
+  if (w) {
+    scores[w]++;
+    line.forEach(i => cells[i].classList.add('win'));
+    drawWinLine(line, w);
+    const who = w === 'X' ? (mode === 'cpu' ? 'You win!' : 'X wins!') : (mode === 'cpu' ? 'Computer wins!' : 'O wins!');
+    setStatus(who, w === 'X' ? 'x' : 'o');
+  } else {
+    scores.D++;
+    setStatus('Draw — nobody wins', 'draw');
+  }
+  renderScores(true);
+}
+```
+
+place:
+```js
+function place(i, player) {
+  board[i] = player;
+  const cell = cells[i];
+  const span = cell.querySelector('span');
+  span.textContent = player;
+  cell.classList.remove('x','o');
+  cell.classList.add(player === 'X' ? 'x' : 'o');
+  span.classList.remove('pop');
+  void span.offsetWidth;
+  span.classList.add('pop');
+  cell.setAttribute('aria-label', 'Cell ' + (i+1) + ', ' + player);
+  syncLocks();
+}
+```
+
+syncLocks inside place — fine but called often; cheap.
+
+Hmm, in onCell I call syncLocks() after current changes; place also calls it. Fine.
+
+renderScores:
+```js
+function renderScores(bump) {
+  setChip(scoreEls.X, scores.X, bump);
+  setChip(scoreEls.O, scores.O, bump);
+  setChip(scoreEls.D, scores.D, bump);
+}
+function setChip(el, val, bump) {
+  const txt = String(val);
+  if (el.textContent !== txt) {
+    el.textContent = txt;
+    if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  }
+}
+```
+
+drawWinLine:
+```js
+function drawWinLine(line, player) {
+  const [a, b, c] = line;
+  let x1, y1, x2, y2;
+  if (a === 0 && b === 4 && c === 8) { x1 = 0.16; y1 = 0.16; x2 = 2.84; y2 = 2.84; }
+  else if (a === 2 && b === 4 && c === 6) { x1 = 0.16; y1 = 2.84; x2 = 2.84; y2 = 0.16; }
+  else if (b - a === 1) { const row = Math.floor(a / 3); x1 = 0.16; y1 = row + 0.5; x2 = 2.84; y2 = row + 0.5; }
+  else { const col = a % 3; x1 = col + 0.5; y1 = 0.16; x2 = col + 0.5; y2 = 2.84; }
+  winLine.setAttribute('x1', x1); ...
+  winLine.style.stroke = player === 'X' ? '#67e8f9' : '#fdba74';
+  winSvg.classList.remove('show');
+  void winSvg.getBoundingClientRect();
+  winSvg.classList.add('show');
+}
+```
+
+Minimax:
+
+```js
+function winner(b) {
+  for (const [a, bIdx, c] of WIN_LINES) { // careful var naming
+    if (b[a] && b[a] === b[bIdx] && b[a] === b[c]) return { winner: b[a], line: [a, bIdx, c] };
+  }
+  return null;
+}
+```
+
+Destructure with different names to avoid shadowing.
+
+```js
+function isFull(b) { return b.every(Boolean); }
+
+function minimax(b, depth, maximizing) {
+  const w = winner(b);
+  if (w) return w.winner === 'O' ? 10 - depth : depth - 10;
+  if (isFull(b)) return 0;
+  if (maximizing) {
+    let best = -Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (b[i]) continue;
+      b[i] = 'O';
+      best = Math.max(best, minimax(b, depth + 1, false));
+      b[i] = null;
+    }
+    return best;
+  }
+  let best = Infinity;
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = 'X';
+    best = Math.min(best, minimax(b, depth + 1, true));
+    b[i] = null;
+  }
+  return best;
+}
+
+function bestMove(b) {
+  let bestScore = -Infinity, move = 0;
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = 'O';
+    const s = minimax(b, 0, false);
+    b[i] = null;
+    if (s > bestScore) { bestScore = s; move = i; }
+  }
+  return move;
+}
+```
+
+Keyboard:
+
+```js
+boardEl.addEventListener('keydown', (e) => {
+  const idx = cells.indexOf(document.activeElement);
+  if (e.key >= '1' && e.key <= '9') {
+    const i = Number(e.key) - 1;
+    if (playable(i)) { e.preventDefault(); onCell(i); }
+    return;
+  }
+  if (idx === -1) return;
+  const r = Math.floor(idx / 3), c = idx % 3;
+  let next = null;
+  if (e.key === 'ArrowRight' && c < 2) next = idx + 1;
+  else if (e.key === 'ArrowLeft' && c > 0) next = idx - 1;
+  else if (e.key === 'ArrowDown' && r < 2) next = idx + 3;
+  else if (e.key === 'ArrowUp' && r > 0) next = idx - 3;
+  if (next !== null) { e.preventDefault(); cells[next].focus(); }
+});
+```
+
+Buttons Enter/Space trigger click natively. Good.
+
+Mode buttons:
+
+```js
+modeTwoBtn.addEventListener('click', () => setMode('two'));
+modeCpuBtn.addEventListener('click', () => setMode('cpu'));
+
+function setMode(m) {
+  if (m === mode) return;
+  mode = m;
+  modeTwoBtn.classList.toggle('active', m === 'two');
+  modeCpuBtn.classList.toggle('active', m === 'cpu');
+  labelX.textContent = m === 'cpu' ? 'You' : 'X';
+  labelO.textContent = m === 'cpu' ? 'Computer' : 'O';
+  scores = { X: 0, O: 0, D: 0 };
+  renderScores(false);
+  newRound();
+}
+```
+
+Hmm — mode init: mode='two' initial, modeTwoBtn active in HTML. newRound at init.
+
+restart:
+```js
+restartBtn.addEventListener('click', () => newRound());
+resetScoresBtn.addEventListener('click', () => { scores = {X:0,O:0,D:0}; renderScores(true); });
+```
+
+Init:
+```js
+scores = { X:0, O:0, D:0 };
+newRound();
+```
+
+But newRound calls updateStatus which uses mode — set before. Also initial scores rendered (HTML defaults 0 anyway).
+
+One catch: newRound called at init before scores defined — renderScores not called in newRound, fine.
+
+Also on mode change while computer thinking: newRound clears timer. Good.
+
+Status when mode==='cpu' and current==='X' after cpuMove — "Your turn". Good.
+
+Two-player mode after X moves: current='O', not cpuThinking, status "O's turn". Good.
+
+Now the win-line SVG: cells z-index 1; svg z-index 2 — the line passes over cell backgrounds but text is in cell spans (z-index 1) so line drawn over text. Line over X/O glyphs slightly — acceptable, looks like a strikethrough. Could set span z-index... it's inside button; can't easily raise above svg. Fine aesthetically — line across the middle of marks, like a scribble. Actually to make marks stay visible, make stroke slightly thinner and semi-transparent. OK.
+
+Also, add a subtle grid line style? Cells have gaps, fine.
+
+Add small "line" behind marks? No.
+
+Also add prefers-reduced-motion media query to reduce animations. Nice polish, cheap.
+
+Let me also consider the score chips labels: in cpu mode "You" / "Computer". Middle chip "Draws". Good.
+
+Now CSS fully:
+
+```css
+.app {
+  width: min(480px, 100%);
+  padding: 26px 26px 22px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.03));
+  border: 1px solid var(--stroke);
+  box-shadow: 0 40px 90px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter: blur(12px);
+}
+
+header { text-align:center; margin-bottom:18px; }
+h1 { font-size: clamp(1.9rem, 6vw, 2.4rem); font-weight: 800; letter-spacing: -0.02em; }
+h1 .grad { background: linear-gradient(120deg, #22d3ee, #818cf8 60%, #c084fc); -webkit-background-clip:text; background-clip:text; color: transparent; }
+
+.mode-switch { margin: 16px auto 18px; display:flex; max-width: 340px; gap:4px; padding:4px; background: rgba(2,6,18,.5); border:1px solid var(--stroke); border-radius:999px; }
+.mode-btn { flex:1; border:0; background:transparent; color:var(--muted); font: inherit; font-weight:700; font-size:.85rem; padding:9px 6px; border-radius:999px; cursor:pointer; transition: all .2s ease; }
+.mode-btn:hover { color: var(--text); }
+.mode-btn.active { background: linear-gradient(135deg,#22d3ee,#818cf8); color:#071018; box-shadow: 0 4px 14px rgba(56,189,248,.35); }
+
+.status { display:flex; align-items:center; justify-content:center; gap:10px; margin: 0 auto 14px; width:max-content; max-width:100%; padding: 9px 18px; border-radius:999px; background: rgba(2,6,18,.45); border:1px solid var(--stroke); font-weight:700; font-size:.95rem; letter-spacing:.01em; }
+.dot { width:9px; height:9px; border-radius:50%; background:#5b657a; flex:none; }
+.dot.x { background:var(--x); box-shadow:0 0 12px var(--x); animation:pulse 1.4s ease-in-out infinite; }
+.dot.o { background:var(--o); box-shadow:0 0 12px var(--o); animation:pulse 1.4s ease-in-out infinite; }
+.dot.draw { background:#a78bfa; box-shadow:0 0 12px #a78bfa; }
+@keyframes pulse { 0%,100% { transform: scale(1); opacity:1; } 50% { transform: scale(1.35); opacity:.75; } }
+
+.scoreboard { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-bottom:16px; }
+.chip { background: rgba(2,6,18,.4); border:1px solid var(--stroke); border-radius:16px; padding:10px 6px 9px; text-align:center; }
+.chip-label { display:block; font-size:.62rem; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); font-weight:700; margin-bottom:2px; }
+.chip-value { display:block; font-size:1.55rem; font-weight:800; font-variant-numeric: tabular-nums; }
+.chip-value.bump { animation: bump .45s ease; }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.45); color:#fff; } 100% { transform: scale(1); } }
+
+.board { position:relative; display:grid; grid-template-columns: repeat(3,1fr); gap:10px; aspect-ratio: 1; padding: 12px; border-radius: 22px; background: rgba(2,6,18,.45); border:1px solid var(--stroke); }
+.cell { position:relative; z-index:1; border-radius:15px; border:1px solid rgba(255,255,255,.07); background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); font: inherit; font-size: clamp(2.3rem, 9vw, 3.2rem); font-weight: 800; color:#dfe6f3; cursor:pointer; display:flex; align-items:center; justify-content:center; transition: transform .16s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease; -webkit-tap-highlight-color: transparent; }
+.cell span { pointer-events:none; }
+.cell:hover:not(.locked):not(:disabled) { transform: translateY(-2px); background: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.05)); border-color: rgba(255,255,255,.2); }
+.cell:focus-visible { outline: 3px solid var(--x); outline-offset: 2px; }
+.cell.locked { cursor: default; }
+.cell.x { border-color: rgba(34,211,238,.35); }
+.cell.x span { color: var(--x); text-shadow: 0 0 22px rgba(34,211,238,.55); }
+.cell.o { border-color: rgba(251,146,60,.35); }
+.cell.o span { color: var(--o); text-shadow: 0 0 22px rgba(251,146,60,.55); }
+.cell.win.x { background: rgba(34,211,238,.14); box-shadow: inset 0 0 0 1px rgba(34,211,238,.55), 0 0 28px rgba(34,211,238,.28); }
+.cell.win.o { background: rgba(251,146,60,.14); box-shadow: inset 0 0 0 1px rgba(251,146,60,.55), 0 0 28px rgba(251,146,60,.28); }
+.cell.win { animation: winPulse 1.6s ease-in-out infinite; }
+@keyframes winPulse { 0%,100% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), 0 0 20px rgba(255,255,255,.12);} 50% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 0 34px rgba(255,255,255,.22);} }
+
+Hmm the winPulse overrides the colored win box-shadow. Maybe skip winPulse or combine: define .cell.win.x with its own shadow and pulse only filter? Simplify: no infinite pulse; static glow is enough. Remove winPulse.
+
+.pop { animation: pop .3s cubic-bezier(.2,1.4,.4,1); }
+@keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+
+.win-line { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; opacity:0; transition: opacity .18s ease; }
+.win-line.show { opacity:1; }
+.win-line line { stroke-width:.11; stroke-linecap:round; stroke-dasharray:4; stroke-dashoffset:4; transition: stroke-dashoffset .5s cubic-bezier(.4,0,.2,1) .12s; filter: drop-shadow(0 0 5px rgba(255,255,255,.55)); }
+.win-line.show line { stroke-dashoffset:0; }
+
+.controls { display:flex; gap:10px; margin-top:18px; }
+.btn { flex:1; font: inherit; font-weight:700; font-size:.92rem; padding:12px 10px; border-radius:13px; cursor:pointer; transition: transform .15s ease, box-shadow .2s ease, background .2s ease, color .2s ease; }
+.btn:active { transform: scale(.97); }
+.btn.primary { border:0; background: linear-gradient(135deg,#22d3ee,#818cf8); color:#071018; box-shadow: 0 10px 26px rgba(56,189,248,.32); }
+.btn.primary:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(56,189,248,.42); }
+.btn.ghost { flex: 0 0 auto; background: transparent; color: var(--muted); border:1px solid rgba(255,255,255,.15); }
+.btn.ghost:hover { color: var(--text); border-color: rgba(255,255,255,.3); }
+
+.hint { margin-top:14px; text-align:center; font-size:.74rem; color:#6d7791; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+```
+
+Cell hover uses :not(.locked) — good since locked cells shouldn't lift.
+
+Also .cell.locked:hover nothing. Good.
+
+Wait: `.cell:hover:not(.locked)` — during round over, all cells locked. Good.
+
+One issue: in cpu mode, after user's move, cells become locked (locked class) — hover disabled. Good.
+
+SVG viewBox="0 0 3 3" preserveAspectRatio="none". Since board is square (aspect-ratio 1), none vs meet identical.
+
+The status text when round over in two-player: "X wins!" — dot color x. Fine.
+
+Also when draw: dot draw.
+
+Now HTML head title etc. Also meta description? Not needed.
+
+Double-check the two-player mode "playable" guard: current O → cells playable for O. Yes since only cpu mode locks O.
+
+Edge case: user clicks cell during cpuThinking → playable false → ignored. Good.
+
+Restart during cpu thinking: clears timer. newRound sets cpuThinking=false. Good.
+
+Reset scores bumps values? setChip with bump=true only bumps when changed; after reset values change 0 → bump. Good.
+
+Also I want a tiny "Round" indicator? skip.
+
+Add favicon? Not needed (no external requests; inline data URI would be fine but unnecessary). Could add inline SVG favicon data URI — that's not a network request. Small nice touch:
+
+<link rel="icon" href="data:image/svg+xml,..."> — optional. I'll add a tiny one: ❌? Emoji favicon via SVG text. Keep simple: skip? It's harmless; add small one:
+
+data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>❌</text></svg> — need URL encoding of #? no #. Fine. Eh, minor risk of encoding issues; skip favicon to keep clean. Actually it's fine — include it; simple. Hmm, "no external libraries or network requests" — data URI is not a network request. I'll include a simple one. Actually keep it minimal — skip. Not required.
+
+Header title: "Tic Tac Toe" with gradient span.
+
+Hint text: "Mouse or keyboard — Tab to a cell, arrows to move, Enter to play (or press 1–9)."
+
+Let me now also think about `role="grid"` and cells role gridcell — fine.
+
+Write final answer: single html code block only. The user said "Output only the full file in a single ```html code block." So no prose outside. Ensure exactly one code block.
+
+Let me write the complete file now, carefully checking every ID matches.
+
+Also — one more detail: initial status text "X's turn" in two-player mode; set via newRound at init. Good.
+
+aria-live: wrap status in div with role="status" aria-live="polite". The dot inside is decorative (aria-hidden).
+
+Let me write out the file:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tic Tac Toe</title>
+<style>
+:root{
+  --bg:#0a0f1e;
+  --stroke:rgba(255,255,255,.09);
+  --text:#e9edf6;
+  --muted:#8b94a9;
+  --x:#22d3ee;
+  --o:#fb923c;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  padding:22px;
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--text);
+  background:
+    radial-gradient(900px 520px at 12% -12%, rgba(129,140,248,.24), transparent 60%),
+    radial-gradient(820px 620px at 92% 112%, rgba(34,211,238,.17), transparent 55%),
+    var(--bg);
+}
+.app{
+  width:min(470px,100%);
+  padding:26px 24px 20px;
+  border-radius:26px;
+  background:linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.028));
+  border:1px solid var(--stroke);
+  box-shadow:0 40px 90px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.09);
+  backdrop-filter:blur(12px);
+}
+header{text-align:center;margin-bottom:6px}
+h1{font-size:clamp(1.85rem,6vw,2.35rem);font-weight:800;letter-spacing:-.02em}
+h1 .grad{background:linear-gradient(120deg,#22d3ee,#818cf8 55%,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.subtitle{font-size:.78rem;color:var(--muted);margin-top:4px;letter-spacing:.04em}
+
+.mode-switch{margin:16px auto 14px;display:flex;max-width:340px;gap:4px;padding:4px;background:rgba(2,6,18,.55);border:1px solid var(--stroke);border-radius:999px}
+.mode-btn{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:.84rem;padding:9px 6px;border-radius:999px;cursor:pointer;transition:color .2s,background .2s,box-shadow .2s}
+.mode-btn:hover{color:var(--text)}
+.mode-btn.active{background:linear-gradient(135deg,#22d3ee,#818cf8);color:#071018;box-shadow:0 4px 14px rgba(56,189,248,.35)}
+.mode-btn:focus-visible{outline:3px solid #67e8f9;outline-offset:2px}
+
+.status{display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:100%;margin:0 auto 14px;padding:9px 18px;border-radius:999px;background:rgba(2,6,18,.45);border:1px solid var(--stroke);font-weight:700;font-size:.92rem}
+.dot{width:9px;height:9px;border-radius:50%;background:#5b657a;flex:none}
+.dot.x{background:var(--x);box-shadow:0 0 12px var(--x);animation:pulse 1.4s ease-in-out infinite}
+.dot.o{background:var(--o);box-shadow:0 0 12px var(--o);animation:pulse 1.4s ease-in-out infinite}
+.dot.draw{background:#a78bfa;box-shadow:0 0 12px #a78bfa}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.4);opacity:.7}}
+
+.scoreboard{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.chip{background:rgba(2,6,18,.4);border:1px solid var(--stroke);border-radius:16px;padding:10px 6px 9px;text-align:center}
+.chip-label{display:block;font-size:.6rem;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);font-weight:800;margin-bottom:3px}
+.chip-value{display:block;font-size:1.55rem;font-weight:800;font-variant-numeric:tabular-nums}
+.chip-value.bump{animation:bump .45s ease}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.45);color:#fff}100%{transform:scale(1)}}
+
+.board{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;aspect-ratio:1/1;padding:12px;border-radius:22px;background:rgba(2,6,18,.45);border:1px solid var(--stroke)}
+.cell{position:relative;z-index:1;border-radius:15px;border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));font:inherit;font-size:clamp(2.3rem,9vw,3.1rem);font-weight:800;color:#dfe6f3;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .16s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease;-webkit-tap-highlight-color:transparent}
+.cell span{pointer-events:none}
+.cell:hover:not(.locked){transform:translateY(-2px);background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.05));border-color:rgba(255,255,255,.22)}
+.cell:focus-visible{outline:3px solid var(--x);outline-offset:2px}
+.cell.locked{cursor:default}
+.cell.x{border-color:rgba(34,211,238,.35)}
+.cell.x span{color:var(--x);text-shadow:0 0 22px rgba(34,211,238,.55)}
+.cell.o{border-color:rgba(251,146,60,.35)}
+.cell.o span{color:var(--o);text-shadow:0 0 22px rgba(251,146,60,.55)}
+.cell.win.x{background:rgba(34,211,238,.15);box-shadow:inset 0 0 0 1px rgba(34,211,238,.6),0 0 26px rgba(34,211,238,.3)}
+.cell.win.o{background:rgba(251,146,60,.15);box-shadow:inset 0 0 0 1px rgba(251,146,60,.6),0 0 26px rgba(251,146,60,.3)}
+.pop{animation:pop .3s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.18);opacity:1}100%{transform:scale(1);opacity:1}}
+
+.win-line{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;transition:opacity .18s ease}
+.win-line.show{opacity:1}
+.win-line line{stroke-width:.11;stroke-linecap:round;stroke-dasharray:4;stroke-dashoffset:4;transition:stroke-dashoffset .5s cubic-bezier(.4,0,.2,1) .12s;filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
+.win-line.show line{stroke-dashoffset:0}
+
+.controls{display:flex;gap:10px;margin-top:18px}
+.btn{flex:1;font:inherit;font-weight:700;font-size:.92rem;padding:12px 10px;border-radius:13px;cursor:pointer;transition:transform .15s ease,box-shadow .2s ease,background .2s ease,color .2s ease,border-color .2s ease}
+.btn:active{transform:scale(.97)}
+.btn.primary{border:0;background:linear-gradient(135deg,#22d3ee,#818cf8);color:#071018;box-shadow:0 10px 26px rgba(56,189,248,.32)}
+.btn.primary:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(56,189,248,.42)}
+.btn.ghost{flex:0 0 auto;background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,.15)}
+.btn.ghost:hover{color:var(--text);border-color:rgba(255,255,255,.3)}
+
+.hint{margin-top:14px;text-align:center;font-size:.74rem;color:#6d7791;line-height:1.5}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Tic <span class="grad">Tac</span> Toe</h1>
+    <p class="subtitle">A crisp little strategy game</p>
+  </header>
+
+  <div class="mode-switch" role="group" aria-label="Game mode">
+    <button type="button" id="modeTwo" class="mode-btn active">Two Players</button>
+    <button type="button" id="modeCpu" class="mode-btn">vs Computer</button>
+  </div>
+
+  <div class="status" role="status" aria-live="polite">
+    <span class="dot x" id="statusDot" aria-hidden="true"></span>
+    <span id="statusText">X's turn</span>
+  </div>
+
+  <div class="scoreboard">
+    <div class="chip"><span class="chip-label" id="labelX">X</span><span class="chip-value" id="scoreX">0</span></div>
+    <div class="chip"><span class="chip-label">Draws</span><span class="chip-value" id="scoreD">0</span></div>
+    <div class="chip"><span class="chip-label" id="labelO">O</span><span class="chip-value" id="scoreO">0</span></div>
+  </div>
+
+  <div class="board" id="board" role="grid" aria-label="Tic tac toe board">
+    <svg class="win-line" id="winSvg" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true">
+      <line id="winLine" x1="0" y1="0" x2="0" y2="0" />
+    </svg>
+  </div>
+
+  <div class="controls">
+    <button type="button" class="btn primary" id="restartBtn">Restart Round</button>
+    <button type="button" class="btn ghost" id="resetScoresBtn">Reset Scores</button>
+  </div>
+
+  <p class="hint">Mouse or keyboard: Tab to a cell, arrow keys to move, Enter to play — or press 1–9.</p>
+</main>
+
+<script>
+(function(){
+  'use strict';
+  var WIN_LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  var boardEl=document.getElementById('board'),
+      winSvg=document.getElementById('winSvg'),
+      winLine=document.getElementById('winLine'),
+      statusText=document.getElementById('statusText'),
+      statusDot=document.getElementById('statusDot'),
+      labelX=document.getElementById('labelX'),
+      labelO=document.getElementById('labelO'),
+      scoreX=document.getElementById('scoreX'),
+      scoreO=document.getElementById('scoreO'),
+      scoreD=document.getElementById('scoreD'),
+      modeTwoBtn=document.getElementById('modeTwo'),
+      modeCpuBtn=document.getElementById('modeCpu'),
+      restartBtn=document.getElementById('restartBtn'),
+      resetScoresBtn=document.getElementById('resetScoresBtn');
+
+  var board,current,mode='two',scores={X:0,O:0,D:0},over,cpuThinking=false,cpuTimer=null;
+  var cells=[];
+
+  for(var i=0;i<9;i++){
+    (function(i){
+      var btn=document.createElement('button');
+      btn.type='button';
+      btn.className='cell';
+      btn.setAttribute('role','gridcell');
+      btn.setAttribute('aria-label','Cell '+(i+1));
+      btn.innerHTML='<span></span>';
+      btn.addEventListener('click',function(){onCell(i);});
+      cells.push(btn);
+      boardEl.insertBefore(btn,winSvg);
+    })(i);
+  }
+
+  function other(p){return p==='X'?'O':'X';}
+
+  function winner(b){
+    for(var k=0;k<WIN_LINES.length;k++){
+      var line=WIN_LINES[k],a=line[0],c=line[1],d=line[2];
+      if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{winner:b[a],line:line};
+    }
+    return null;
+  }
+  function isFull(b){for(var i=0;i<9;i++)if(!b[i])return false;return true;}
+
+  // Perfect minimax for the computer (O) — it can never lose.
+  function minimax(b,depth,maximizing){
+    var w=winner(b);
+    if(w)return w.winner==='O'?10-depth:depth-10;
+    if(isFull(b))return 0;
+    if(maximizing){
+      var best=-Infinity;
+      for(var i=0;i<9;i++){
+        if(b[i])continue;
+        b[i]='O';
+        best=Math.max(best,minimax(b,depth+1,false));
+        b[i]=null;
+      }
+      return best;
+    }
+    var best2=Infinity;
+    for(var j=0;j<9;j++){
+      if(b[j])continue;
+      b[j]='X';
+      best2=Math.min(best2,minimax(b,depth+1,true));
+      b[j]=null;
+    }
+    return best2;
+  }
+  function bestMove(b){
+    var bestScore=-Infinity,move=0;
+    for(var i=0;i<9;i++){
+      if(b[i])continue;
+      b[i]='O';
+      var s=minimax(b,0,false);
+      b[i]=null;
+      if(s>bestScore){bestScore=s;move=i;}
+    }
+    return move;
+  }
+
+  function playable(i){
+    return !over&&!cpuThinking&&!board[i]&&!(mode==='cpu'&&current==='O');
+  }
+  function syncLocks(){
+    for(var i=0;i<9;i++){
+      var ok=playable(i);
+      cells[i].classList.toggle('locked',!ok);
+      cells[i].setAttribute('aria-disabled',String(!ok));
+    }
+  }
+  function setStatus(text,who){
+    statusText.textContent=text;
+    statusDot.className='dot'+(who?' '+who:'');
+  }
+  function updateStatus(){
+    if(over)return;
+    if(cpuThinking){setStatus('Computer thinking…','o');return;}
+    if(mode==='cpu'){
+      if(current==='X')setStatus('Your turn','x');
+      else setStatus('Computer','o');
+    }else{
+      setStatus(current==='X'?"X's turn":"O's turn",current==='X'?'x':'o');
+    }
+  }
+
+  function place(i,player){
+    board[i]=player;
+    var cell=cells[i],span=cell.querySelector('span');
+    span.textContent=player;
+    cell.classList.remove('x','o');
+    cell.classList.add(player==='X'?'x':'o');
+    span.classList.remove('pop');void span.offsetWidth;span.classList.add('pop');
+    cell.setAttribute('aria-label','Cell '+(i+1)+', '+player);
+  }
+
+  function onCell(i){
+    if(!playable(i))return;
+    place(i,current);
+    var w=winner(board);
+    if(w){endRound(w.winner,w.line);return;}
+    if(isFull(board)){endRound(null,null);return;}
+    current=other(current);
+    if(mode==='cpu'&&current==='O'){
+      cpuThinking=true;
+      syncLocks();
+      updateStatus();
+      cpuTimer=setTimeout(cpuMove,450+Math.random()*450);
+    }else{
+      syncLocks();
+      updateStatus();
+    }
+  }
+
+  function cpuMove(){
+    cpuTimer=null;
+    if(over)return;
+    var move=bestMove(board.slice());
+    place(move,'O');
+    cpuThinking=false;
+    var w=winner(board);
+    if(w){endRound(w.winner,w.line);return;}
+    if(isFull(board)){endRound(null,null);return;}
+    current='X';
+    syncLocks();
+    updateStatus();
+  }
+
+  function endRound(w,line){
+    over=true;
+    cpuThinking=false;
+    if(cpuTimer){clearTimeout(cpuTimer);cpuTimer=null;}
+    syncLocks();
+    if(w){
+      scores[w]++;
+      for(var i=0;i<line.length;i++)cells[line[i]].classList.add('win');
+      drawWinLine(line,w);
+      var who;
+      if(w==='X')who=mode==='cpu'?'You win!':'X wins!';
+      else who=mode==='cpu'?'Computer wins!':'O wins!';
+      setStatus(who,w==='X'?'x':'o');
+    }else{
+      scores.D++;
+      setStatus('Draw — nobody wins','draw');
+    }
+    renderScores(true);
+  }
+
+  function drawWinLine(line,player){
+    var a=line[0],b=line[1],c=line[2],x1,y1,x2,y2;
+    if(a===0&&b===4&&c===8){x1=0.16;y1=0.16;x2=2.84;y2=2.84;}
+    else if(a===2&&b===4&&c===6){x1=0.16;y1=2.84;x2=2.84;y2=0.16;}
+    else if(b-a===1){var row=Math.floor(a/3);x1=0.16;y1=row+0.5;x2=2.84;y2=row+0.5;}
+    else{var col=a%3;x1=col+0.5;y1=0.16;x2=col+0.5;y2=2.84;}
+    winLine.setAttribute('x1',x1);winLine.setAttribute('y1',y1);
+    winLine.setAttribute('x2',x2);winLine.setAttribute('y2',y2);
+    winLine.style.stroke=player==='X'?'#67e8f9':'#fdba74';
+    winSvg.classList.remove('show');void winSvg.getBoundingClientRect();winSvg.classList.add('show');
+  }
+
+  function setChip(el,val,bump){
+    var txt=String(val);
+    if(el.textContent!==txt){
+      el.textContent=txt;
+      if(bump){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}
+    }
+  }
+  function renderScores(bump){
+    setChip(scoreX,scores.X,bump);
+    setChip(scoreO,scores.O,bump);
+    setChip(scoreD,scores.D,bump);
+  }
+
+  function newRound(){
+    if(cpuTimer){clearTimeout(cpuTimer);cpuTimer=null;}
+    board=[null,null,null,null,null,null,null,null,null];
+    current='X';over=false;cpuThinking=false;
+    for(var i=0;i<9;i++){
+      cells[i].classList.remove('x','o','win');
+      cells[i].querySelector('span').textContent='';
+      cells[i].setAttribute('aria-label','Cell '+(i+1));
+    }
+    winSvg.classList.remove('show');
+    syncLocks();
+    updateStatus();
+  }
+
+  function setMode(m){
+    if(m===mode)return;
+    mode=m;
+    modeTwoBtn.classList.toggle('active',m==='two');
+    modeCpuBtn.classList.toggle('active',m==='cpu');
+    labelX.textContent=m==='cpu'?'You':'X';
+    labelO.textContent=m==='cpu'?'Computer':'O';
+    scores={X:0,O:0,D:0};
+    renderScores(false);
+    newRound();
+  }
+
+  boardEl.addEventListener('keydown',function(e){
+    if(e.key>='1'&&e.key<='9'){
+      var i=Number(e.key)-1;
+      if(playable(i)){e.preventDefault();onCell(i);}
+      return;
+    }
+    var idx=cells.indexOf(document.activeElement);
+    if(idx<0)return;
+    var r=Math.floor(idx/3),c=idx%3,next=null;
+    if(e.key==='ArrowRight'&&c<2)next=idx+1;
+    else if(e.key==='ArrowLeft'&&c>0)next=idx-1;
+    else if(e.key==='ArrowDown'&&r<2)next=idx+3;
+    else if(e.key==='ArrowUp'&&r>0)next=idx-3;
+    if(next!==null){e.preventDefault();cells[next].focus();}
+  });
+
+  modeTwoBtn.addEventListener('click',function(){setMode('two');});
+  modeCpuBtn.addEventListener('click',function(){setMode('cpu');});
+  restartBtn.addEventListener('click',function(){newRound();});
+  resetScoresBtn.addEventListener('click',function(){
+    scores={X:0,O:0,D:0};
+    renderScores(true);
+  });
+
+  newRound();
+})();
+</script>
+</body>
+</html>
+```
+
+Check details:
+
+1. `winner` function destructure: `var line=WIN_LINES[k], a=line[0], c=line[1], d=line[2];` — c shadows nothing problematic. OK.
+
+2. In `place`, no syncLocks call; onCell/cpuMove call syncLocks after. But in onCell, we call place (which doesn't lock), then current changes, then syncLocks. Fine. However in place during cpuMove, cells remain locked from before — after cpuMove, syncLocks called with current='X', ok.
+
+3. newRound calls syncLocks — board empty, over=false, cpuThinking=false, current='X', playable for X cells in both modes. Good.
+
+4. Status at init: newRound → updateStatus → mode 'two', current X → "X's turn", dot x. Good.
+
+5. When user presses Enter on a focused cell after round over: click fires → onCell → playable false → ignored. Good.
+
+6. Keyboard: cells focused; arrow keys move focus; but locked cells still focusable — yes since not disabled attr. Good.
+
+7. Number keys: works from anywhere within boardEl (focus on board container? keydown listener on boardEl; focus is on a cell inside boardEl so events bubble). Good.
+
+8. aria-disabled set as attribute; cells aren't actually disabled so clicks still fire — guard in playable. Good.
+
+9. SVG line coordinates: viewBox 0 0 3 3, board includes padding 12px and gap 10px — lines drawn across full board including padding area. Slight overshoot into padding — looks fine (line extends slightly past cells). Actually the line should ideally span the cells area, but full-bleed looks fine since it's a scribble.
+
+Hmm, one visual issue: `.win-line` spans entire board including padding; the line for row 0 at y=0.5/3 = 16.7% — cell center of row 0: padding 12px + cell height. With board ~ 400px, cell ~ (400-24-20)/3 ≈ 118px, gap 10, padding 12: row 0 center at 12+59=71px → 17.8% of 400. Close enough to 16.7%. Good enough visually.
+
+10. `preserveAspectRatio="none"` — fine for square.
+
+11. The dash animation: `.win-line line` transition on stroke-dashoffset with .12s delay — when we remove .show in drawWinLine then re-add after reflow, transition runs from 4→0. Good.
+
+12. When newRound called while .show was on: winSvg.classList.remove('show') — line jumps to hidden (opacity 0 hides anyway). Good.
+
+13. Restart button mid-cpu-thinking: cleared. Good. But note the setTimeout closure — cleared so never fires. Good.
+
+14. Reset scores: doesn't affect round. Fine.
+
+15. In cpu mode, if the game is over and user presses Restart Round: newRound resets. Good.
+
+16. `scores.X` etc. — after setMode, scores replaced with fresh object; renderScores reads from `scores` variable — since `scores` is a var in closure, fine.
+
+17. `current`/`over`/`cpuThinking` — `over` initialized by newRound; before newRound, playable not called. OK. But `board` used in playable — defined in newRound. Event handlers only after init. Good.
+
+18. HTML: `.status` contains dot with class "dot x" hard-coded; updateStatus sets className='dot x' etc. Good.
+
+19. One more: in two-player mode, after X moves and round continues, current='O'; updateStatus sets "O's turn", dot o. Good.
+
+20. The `.chip-value.bump` animation — transform on span (inline). `.chip-value` is display:block so transform works. Good.
+
+21. Fonts: system stack. Good.
+
+22. `role="gridcell"` on buttons — fine.
+
+Potential subtle bug: `cells.indexOf(document.activeElement)` — activeElement could be the board div or a button; indexOf returns -1 if not a cell; we return early unless number key. Good.
+
+Also number key handling happens even when activeElement not a cell (e.g., focus on mode button — but keydown listener is on boardEl only, so no).
+
+Edge: focus on restart button and pressing 1-9 — listener on boardEl won't catch. Fine.
+
+Also prevent page scroll on arrow keys — handled via preventDefault.
+
+One more: In `onCell`, after place() for the user's move, if round continues in two-player mode, syncLocks then updateStatus — order fine.
+
+`.cell:hover:not(.locked)` — hover during cpu mode for locked cells shows nothing. Good.
+
+I think there's one more consideration — "computer must never lose": perfect minimax with user X. If user plays suboptimally, computer wins; if user perfect, draw. Correct.
+
+Maybe add small delay text "thinking…" — included.
+
+Also I should double check `.win-line line` stroke-dasharray 4 with line lengths: main diagonal from (0.16,0.16) to (2.84,2.84) length = sqrt(2.68²+2.68²) ≈ 3.79 < 4. Good, dasharray 4 covers.
+
+Let me also double check the `.cell` font-size clamp with 9vw — on desktop 9vw could be large but capped 3.1rem. Good.
+
+Now — output only the code block. No explanations. Ensure single html block and nothing else.
+
+Also verify no external requests: none. No <link>, no url(). Good.
+
+One last look at HTML structure: header contains h1 and p.subtitle; mode-switch; status; scoreboard; board (with cells inserted before svg); controls; hint. Good.
+
+Wait — inserting cells before winSvg: `boardEl.insertBefore(btn, winSvg)` — cells appended in order 0..8 before svg, so DOM order: cell0..cell8, svg. z-index handles paint order. Good.
+
+Final answer now.
+</think>
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tic Tac Toe</title>
+<style>
+  :root{
+    --bg:#0a0f1e;
+    --stroke:rgba(255,255,255,.09);
+    --text:#e9edf6;
+    --muted:#8b94a9;
+    --x:#22d3ee;
+    --o:#fb923c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;
+    display:flex;align-items:center;justify-content:center;
+    padding:22px;
+    font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(900px 520px at 12% -12%, rgba(129,140,248,.24), transparent 60%),
+      radial-gradient(820px 620px at 92% 112%, rgba(34,211,238,.17), transparent 55%),
+      var(--bg);
+  }
+  .app{
+    width:min(470px,100%);
+    padding:26px 24px 20px;
+    border-radius:26px;
+    background:linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.028));
+    border:1px solid var(--stroke);
+    box-shadow:0 40px 90px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.09);
+    backdrop-filter:blur(12px);
+  }
+  header{text-align:center;margin-bottom:4px}
+  h1{font-size:clamp(1.85rem,6vw,2.35rem);font-weight:800;letter-spacing:-.02em}
+  h1 .grad{background:linear-gradient(120deg,#22d3ee,#818cf8 55%,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .subtitle{font-size:.78rem;color:var(--muted);margin-top:4px;letter-spacing:.04em}
+
+  .mode-switch{margin:16px auto 14px;display:flex;max-width:340px;gap:4px;padding:4px;background:rgba(2,6,18,.55);border:1px solid var(--stroke);border-radius:999px}
+  .mode-btn{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:.84rem;padding:9px 6px;border-radius:999px;cursor:pointer;transition:color .2s,background .2s,box-shadow .2s}
+  .mode-btn:hover{color:var(--text)}
+  .mode-btn.active{background:linear-gradient(135deg,#22d3ee,#818cf8);color:#071018;box-shadow:0 4px 14px rgba(56,189,248,.35)}
+  .mode-btn:focus-visible{outline:3px solid #67e8f9;outline-offset:2px}
+
+  .status{display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:100%;margin:0 auto 14px;padding:9px 18px;border-radius:999px;background:rgba(2,6,18,.45);border:1px solid var(--stroke);font-weight:700;font-size:.92rem}
+  .dot{width:9px;height:9px;border-radius:50%;background:#5b657a;flex:none}
+  .dot.x{background:var(--x);box-shadow:0 0 12px var(--x);animation:pulse 1.4s ease-in-out infinite}
+  .dot.o{background:var(--o);box-shadow:0 0 12px var(--o);animation:pulse 1.4s ease-in-out infinite}
+  .dot.draw{background:#a78bfa;box-shadow:0 0 12px #a78bfa}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.4);opacity:.7}}
+
+  .scoreboard{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .chip{background:rgba(2,6,18,.4);border:1px solid var(--stroke);border-radius:16px;padding:10px 6px 9px;text-align:center}
+  .chip-label{display:block;font-size:.6rem;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);font-weight:800;margin-bottom:3px}
+  .chip-value{display:block;font-size:1.55rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .chip-value.bump{animation:bump .45s ease}
+  @keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.45);color:#fff}100%{transform:scale(1)}}
+
+  .board{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;aspect-ratio:1/1;padding:12px;border-radius:22px;background:rgba(2,6,18,.45);border:1px solid var(--stroke)}
+  .cell{position:relative;z-index:1;border-radius:15px;border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));font:inherit;font-size:clamp(2.3rem,9vw,3.1rem);font-weight:800;color:#dfe6f3;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .16s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease;-webkit-tap-highlight-color:transparent}
+  .cell span{pointer-events:none}
+  .cell:hover:not(.locked){transform:translateY(-2px);background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.05));border-color:rgba(255,255,255,.22)}
+  .cell:focus-visible{outline:3px solid var(--x);outline-offset:2px}
+  .cell.locked{cursor:default}
+  .cell.x{border-color:rgba(34,211,238,.35)}
+  .cell.x span{color:var(--x);text-shadow:0 0 22px rgba(34,211,238,.55)}
+  .cell.o{border-color:rgba(251,146,60,.35)}
+  .cell.o span{color:var(--o);text-shadow:0 0 22px rgba(251,146,60,.55)}
+  .cell.win.x{background:rgba(34,211,238,.15);box-shadow:inset 0 0 0 1px rgba(34,211,238,.6),0 0 26px rgba(34,211,238,.3)}
+  .cell.win.o{background:rgba(251,146,60,.15);box-shadow:inset 0 0 0 1px rgba(251,146,60,.6),0 0 26px rgba(251,146,60,.3)}
+  .pop{animation:pop .3s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.18);opacity:1}100%{transform:scale(1);opacity:1}}
+
+  .win-line{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;transition:opacity .18s ease}
+  .win-line.show{opacity:1}
+  .win-line line{stroke-width:.11;stroke-linecap:round;stroke-dasharray:4;stroke-dashoffset:4;transition:stroke-dashoffset .5s cubic-bezier(.4,0,.2,1) .12s;filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
+  .win-line.show line{stroke-dashoffset:0}
+
+  .controls{display:flex;gap:10px;margin-top:18px}
+  .btn{flex:1;font:inherit;font-weight:700;font-size:.92rem;padding:12px 10px;border-radius:13px;cursor:pointer;transition:transform .15s ease,box-shadow .2s ease,background .2s ease,color .2s ease,border-color .2s ease}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{border:0;background:linear-gradient(135deg,#22d3ee,#818cf8);color:#071018;box-shadow:0 10px 26px rgba(56,189,248,.32)}
+  .btn.primary:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(56,189,248,.42)}
+  .btn.ghost{flex:0 0 auto;background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,.15)}
+  .btn.ghost:hover{color:var(--text);border-color:rgba(255,255,255,.3)}
+
+  .hint{margin-top:14px;text-align:center;font-size:.74rem;color:#6d7791;line-height:1.5}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Tic <span class="grad">Tac</span> Toe</h1>
+    <p class="subtitle">A crisp little strategy game</p>
+  </header>
+
+  <div class="mode-switch" role="group" aria-label="Game mode">
+    <button type="button" id="modeTwo" class="mode-btn active">Two Players</button>
+    <button type="button" id="modeCpu" class="mode-btn">vs Computer</button>
+  </div>
+
+  <div class="status" role="status" aria-live="polite">
+    <span class="dot x" id="statusDot" aria-hidden="true"></span>
+    <span id="statusText">X's turn</span>
+  </div>
+
+  <div class="scoreboard">
+    <div class="chip"><span class="chip-label" id="labelX">X</span><span class="chip-value" id="scoreX">0</span></div>
+    <div class="chip"><span class="chip-label">Draws</span><span class="chip-value" id="scoreD">0</span></div>
+    <div class="chip"><span class="chip-label" id="labelO">O</span><span class="chip-value" id="scoreO">0</span></div>
+  </div>
+
+  <div class="board" id="board" role="grid" aria-label="Tic tac toe board">
+    <svg class="win-line" id="winSvg" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true">
+      <line id="winLine" x1="0" y1="0" x2="0" y2="0" />
+    </svg>
+  </div>
+
+  <div class="controls">
+    <button type="button" class="btn primary" id="restartBtn">Restart Round</button>
+    <button type="button" class="btn ghost" id="resetScoresBtn">Reset Scores</button>
+  </div>
+
+  <p class="hint">Mouse or keyboard: Tab to a cell, arrow keys to move, Enter to play — or press 1–9.</p>
+</main>
+
+<script>
+(function(){
+  'use strict';
+
+  var WIN_LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  var boardEl=document.getElementById('board'),
+      winSvg=document.getElementById('winSvg'),
+      winLine=document.getElementById('winLine'),
+      statusText=document.getElementById('statusText'),
+      statusDot=document.getElementById('statusDot'),
+      labelX=document.getElementById('labelX'),
+      labelO=document.getElementById('labelO'),
+      scoreX=document.getElementById('scoreX'),
+      scoreO=document.getElementById('scoreO'),
+      scoreD=document.getElementById('scoreD'),
+      modeTwoBtn=document.getElementById('modeTwo'),
+      modeCpuBtn=document.getElementById('modeCpu'),
+      restartBtn=document.getElementById('restartBtn'),
+      resetScoresBtn=document.getElementById('resetScoresBtn');
+
+  var board,current,mode='two',scores={X:0,O:0,D:0},over=false,cpuThinking=false,cpuTimer=null;
+  var cells=[];
+
+  for(var i=0;i<9;i++){
+    (function(i){
+      var btn=document.createElement('button');
+      btn.type='button';
+      btn.className='cell';
+      btn.setAttribute('role','gridcell');
+      btn.setAttribute('aria-label','Cell '+(i+1));
+      btn.innerHTML='<span></span>';
+      btn.addEventListener('click',function(){onCell(i);});
+      cells.push(btn);
+      boardEl.insertBefore(btn,winSvg);
+    })(i);
+  }
+
+  function other(p){return p==='X'?'O':'X';}
+
+  function winner(b){
+    for(var k=0;k<WIN_LINES.length;k++){
+      var line=WIN_LINES[k],a=line[0],c=line[1],d=line[2];
+      if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{winner:b[a],line:line};
+    }
+    return null;
+  }
+  function isFull(b){for(var i=0;i<9;i++)if(!b[i])return false;return true;}
+
+  // Perfect minimax for the computer (O) — it can never lose.
+  function minimax(b,depth,maximizing){
+    var w=winner(b);
+    if(w)return w.winner==='O'?10-depth:depth-10;
+    if(isFull(b))return 0;
+    if(maximizing){
+      var best=-Infinity;
+      for(var i=0;i<9;i++){
+        if(b[i])continue;
+        b[i]='O';
+        best=Math.max(best,minimax(b,depth+1,false));
+        b[i]=null;
+      }
+      return best;
+    }
+    var best2=Infinity;
+    for(var j=0;j<9;j++){
+      if(b[j])continue;
+      b[j]='X';
+      best2=Math.min(best2,minimax(b,depth+1,true));
+      b[j]=null;
+    }
+    return best2;
+  }
+  function bestMove(b){
+    var bestScore=-Infinity,move=0;
+    for(var i=0;i<9;i++){
+      if(b[i])continue;
+      b[i]='O';
+      var s=minimax(b,0,false);
+      b[i]=null;
+      if(s>bestScore){bestScore=s;move=i;}
+    }
+    return move;
+  }
+
+  function playable(i){
+    return !over&&!cpuThinking&&!board[i]&&!(mode==='cpu'&&current==='O');
+  }
+  function syncLocks(){
+    for(var i=0;i<9;i++){
+      var ok=playable(i);
+      cells[i].classList.toggle('locked',!ok);
+      cells[i].setAttribute('aria-disabled',String(!ok));
+    }
+  }
+  function setStatus(text,who){
+    statusText.textContent=text;
+    statusDot.className='dot'+(who?' '+who:'');
+  }
+  function updateStatus(){
+    if(over)return;
+    if(cpuThinking){setStatus('Computer thinking…','o');return;}
+    if(mode==='cpu'){
+      if(current==='X')setStatus('Your turn','x');
+      else setStatus('Computer','o');
+    }else{
+      setStatus(current==='X'?"X's turn":"O's turn",current==='X'?'x':'o');
+    }
+  }
+
+  function place(i,player){
+    board[i]=player;
+    var cell=cells[i],span=cell.querySelector('span');
+    span.textContent=player;
+    cell.classList.remove('x','o');
+    cell.classList.add(player==='X'?'x':'o');
+    span.classList.remove('pop');void span.offsetWidth;span.classList.add('pop');
+    cell.setAttribute('aria-label','Cell '+(i+1)+', '+player);
+  }
+
+  function onCell(i){
+    if(!playable(i))return;
+    place(i,current);
+    var w=winner(board);
+    if(w){endRound(w.winner,w.line);return;}
+    if(isFull(board)){endRound(null,null);return;}
+    current=other(current);
+    if(mode==='cpu'&&current==='O'){
+      cpuThinking=true;
+      syncLocks();
+      updateStatus();
+      cpuTimer=setTimeout(cpuMove,450+Math.random()*450);
+    }else{
+      syncLocks();
+      updateStatus();
+    }
+  }
+
+  function cpuMove(){
+    cpuTimer=null;
+    if(over)return;
+    var move=bestMove(board.slice());
+    place(move,'O');
+    cpuThinking=false;
+    var w=winner(board);
+    if(w){endRound(w.winner,w.line);return;}
+    if(isFull(board)){endRound(null,null);return;}
+    current='X';
+    syncLocks();
+    updateStatus();
+  }
+
+  function endRound(w,line){
+    over=true;
+    cpuThinking=false;
+    if(cpuTimer){clearTimeout(cpuTimer);cpuTimer=null;}
+    syncLocks();
+    if(w){
+      scores[w]++;
+      for(var i=0;i<line.length;i++)cells[line[i]].classList.add('win');
+      drawWinLine(line,w);
+      var who;
+      if(w==='X')who=mode==='cpu'?'You win!':'X wins!';
+      else who=mode==='cpu'?'Computer wins!':'O wins!';
+      setStatus(who,w==='X'?'x':'o');
+    }else{
+      scores.D++;
+      setStatus('Draw — nobody wins','draw');
+    }
+    renderScores(true);
+  }
+
+  function drawWinLine(line,player){
+    var a=line[0],b=line[1],c=line[2],x1,y1,x2,y2;
+    if(a===0&&b===4&&c===8){x1=0.16;y1=0.16;x2=2.84;y2=2.84;}
+    else if(a===2&&b===4&&c===6){x1=0.16;y1=2.84;x2=2.84;y2=0.16;}
+    else if(b-a===1){var row=Math.floor(a/3);x1=0.16;y1=row+0.5;x2=2.84;y2=row+0.5;}
+    else{var col=a%3;x1=col+0.5;y1=0.16;x2=col+0.5;y2=2.84;}
+    winLine.setAttribute('x1',x1);winLine.setAttribute('y1',y1);
+    winLine.setAttribute('x2',x2);winLine.setAttribute('y2',y2);
+    winLine.style.stroke=player==='X'?'#67e8f9':'#fdba74';
+    winSvg.classList.remove('show');void winSvg.getBoundingClientRect();winSvg.classList.add('show');
+  }
+
+  function setChip(el,val,bump){
+    var txt=String(val);
+    if(el.textContent!==txt){
+      el.textContent=txt;
+      if(bump){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}
+    }
+  }
+  function renderScores(bump){
+    setChip(scoreX,scores.X,bump);
+    setChip(scoreO,scores.O,bump);
+    setChip(scoreD,scores.D,bump);
+  }
+
+  function newRound(){
+    if(cpuTimer){clearTimeout(cpuTimer);cpuTimer=null;}
+    board=[null,null,null,null,null,null,null,null,null];
+    current='X';over=false;cpuThinking=false;
+    for(var i=0;i<9;i++){
+      cells[i].classList.remove('x','o','win');
+      cells[i].querySelector('span').textContent='';
+      cells[i].setAttribute('aria-label','Cell '+(i+1));
+    }
+    winSvg.classList.remove('show');
+    syncLocks();
+    updateStatus();
+  }
+
+  function setMode(m){
+    if(m===mode)return;
+    mode=m;
+    modeTwoBtn.classList.toggle('active',m==='two');
+    modeCpuBtn.classList.toggle('active',m==='cpu');
+    labelX.textContent=m==='cpu'?'You':'X';
+    labelO.textContent=m==='cpu'?'Computer':'O';
+    scores={X:0,O:0,D:0};
+    renderScores(false);
+    newRound();
+  }
+
+  boardEl.addEventListener('keydown',function(e){
+    if(e.key>='1'&&e.key<='9'){
+      var i=Number(e.key)-1;
+      if(playable(i)){e.preventDefault();onCell(i);}
+      return;
+    }
+    var idx=cells.indexOf(document.activeElement);
+    if(idx<0)return;
+    var r=Math.floor(idx/3),c=idx%3,next=null;
+    if(e.key==='ArrowRight'&&c<2)next=idx+1;
+    else if(e.key==='ArrowLeft'&&c>0)next=idx-1;
+    else if(e.key==='ArrowDown'&&r<2)next=idx+3;
+    else if(e.key==='ArrowUp'&&r>0)next=idx-3;
+    if(next!==null){e.preventDefault();cells[next].focus();}
+  });
+
+  modeTwoBtn.addEventListener('click',function(){setMode('two');});
+  modeCpuBtn.addEventListener('click',function(){setMode('cpu');});
+  restartBtn.addEventListener('click',function(){newRound();});
+  resetScoresBtn.addEventListener('click',function(){
+    scores={X:0,O:0,D:0};
+    renderScores(true);
+  });
+
+  newRound();
+})();
+</script>
+</body>
+</html>
+```
+
+Prediction Stats:
+  Stop Reason: eosFound
+  Tokens/Second: 11.91
+  Time to First Token: 0.873s
+  Prompt Tokens: 154
+  Predicted Tokens: 32076
+  Total Tokens: 32230
+

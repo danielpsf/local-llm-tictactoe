@@ -1,0 +1,3 @@
+inkling {"random_trials_3000_cpu_losses":0,"games":569,"cpu_losses":0,"draws":183,"cpuWins":386,"stuck":0,"restart_during_cpu_turn":"ok","restart_after_game_end":"ok","key_1to9":"needs focus in board"}
+muse {"random_trials_3000_cpu_losses":2997,"games":861,"cpu_losses":860,"draws":1,"cpuWins":0,"stuck":0,"restart_during_cpu_turn":"BUG [\"\",\"\",\"\",\"\",\"X\",\"\",\"\",\"\",\"O\"]","restart_after_game_end":"ok","key_1to9":"needs focus in board"}
+qwen4 {"random_trials_3000_cpu_losses":0,"games":0,"cpu_losses":0,"draws":0,"cpuWins":0,"stuck":63,"restart_during_cpu_turn":"BUG [\"X\",\"\",\"\",\"\",\"O\",\"\",\"\",\"\",\"\"]","restart_after_game_end":"ok","key_1to9":"needs focus in board"}

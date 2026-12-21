@@ -9,6 +9,8 @@ P="Build a complete tic-tac-toe game with a polished UI as ONE self-contained HT
 $L unload --all >/dev/null 2>&1
 s=$(date +%s.%N); $L load $M --context-length 32768 --gpu max -y > $D/$T.load.log 2>&1; e=$(date +%s.%N)
 echo "load_s $(echo "$e-$s"|bc)" > $D/$T.metrics
+# a failed load would let lms chat load the model on its own with default settings
+$L ps 2>/dev/null | grep -q "$M" || { echo "load failed, see $D/$T.load.log"; exit 3; }
 ( while true; do echo "$(date +%s) $(memory_pressure | tail -1 | grep -o "[0-9]*%")"; sleep 2; done ) > $D/$T.samples &
 SP=$!
 # stdin must be closed: lms chat waits on an open stdin before it sends the prompt

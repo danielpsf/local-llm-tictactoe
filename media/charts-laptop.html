@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#fff;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:#191919}
+.wrap{width:1160px;padding:32px 40px;box-sizing:border-box}
+h1{font-size:26px;margin:0 0 4px} .sub{color:#666;margin:0 0 20px;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 40px}
+h2{font-size:16px;margin:0 0 6px;font-weight:600}
+.lab{font-size:14px;fill:#191919} .val{font-size:13px;fill:#666}
+.foot{margin-top:14px;font-size:13px;color:#666}
+</style></head><body><div class="wrap"><h1>Same prompt on a MacBook Pro M5 Pro, 48 GB</h1><p class="sub">LM Studio, llama.cpp, GGUF builds, 32K context. One model in memory at a time.</p>
+<div class="grid"><div class="p"><h2>Time to write the game</h2><svg width="540" height="112">
+    <line x1="150" x2="150" y1="0" y2="112" stroke="#ccc"/><text x="140" y="25" text-anchor="end" class="lab">Qwen4 35B-A3B</text>
+      <rect x="150" y="11" width="9.728464767282048" height="20" rx="4" fill="#257de0"/>
+      <text x="167.72846476728205" y="26" class="val">87 s</text><text x="140" y="59" text-anchor="end" class="lab">Muse Glimmer</text>
+      <rect x="150" y="45" width="34.31150403031091" height="20" rx="4" fill="#257de0"/>
+      <text x="192.3115040303109" y="60" class="val">308 s</text><text x="140" y="93" text-anchor="end" class="lab">Inkling 2 Mini</text>
+      <rect x="150" y="79" width="300" height="20" rx="4" fill="#257de0"/>
+      <text x="458" y="94" class="val">2,692 s</text></svg></div><div class="p"><h2>Tokens generated (thinking + answer)</h2><svg width="540" height="112">
+    <line x1="150" x2="150" y1="0" y2="112" stroke="#ccc"/><text x="140" y="25" text-anchor="end" class="lab">Qwen4 35B-A3B</text>
+      <rect x="150" y="11" width="48.73737373737374" height="20" rx="4" fill="#257de0"/>
+      <text x="206.73737373737373" y="26" class="val">5,211</text><text x="140" y="59" text-anchor="end" class="lab">Muse Glimmer</text>
+      <rect x="150" y="45" width="43.275346053123826" height="20" rx="4" fill="#257de0"/>
+      <text x="201.27534605312383" y="60" class="val">4,627</text><text x="140" y="93" text-anchor="end" class="lab">Inkling 2 Mini</text>
+      <rect x="150" y="79" width="300" height="20" rx="4" fill="#257de0"/>
+      <text x="458" y="94" class="val">32,076</text></svg></div><div class="p"><h2>Generation speed</h2><svg width="540" height="112">
+    <line x1="150" x2="150" y1="0" y2="112" stroke="#ccc"/><text x="140" y="25" text-anchor="end" class="lab">Qwen4 35B-A3B</text>
+      <rect x="150" y="11" width="300" height="20" rx="4" fill="#257de0"/>
+      <text x="458" y="26" class="val">59.7 tok/s</text><text x="140" y="59" text-anchor="end" class="lab">Muse Glimmer</text>
+      <rect x="150" y="45" width="75.37688442211055" height="20" rx="4" fill="#257de0"/>
+      <text x="233.37688442211055" y="60" class="val">15.0 tok/s</text><text x="140" y="93" text-anchor="end" class="lab">Inkling 2 Mini</text>
+      <rect x="150" y="79" width="59.79899497487437" height="20" rx="4" fill="#257de0"/>
+      <text x="217.79899497487438" y="94" class="val">11.9 tok/s</text></svg></div><div class="p"><h2>Model size in memory</h2><svg width="540" height="112">
+    <line x1="150" x2="150" y1="0" y2="112" stroke="#ccc"/><text x="140" y="25" text-anchor="end" class="lab">Qwen4 35B-A3B</text>
+      <rect x="150" y="11" width="300" height="20" rx="4" fill="#257de0"/>
+      <text x="458" y="26" class="val">31 GB</text><text x="140" y="59" text-anchor="end" class="lab">Muse Glimmer</text>
+      <rect x="150" y="45" width="179.01639344262296" height="20" rx="4" fill="#257de0"/>
+      <text x="337.016393442623" y="60" class="val">18 GB</text><text x="140" y="93" text-anchor="end" class="lab">Inkling 2 Mini</text>
+      <rect x="150" y="79" width="178.0327868852459" height="20" rx="4" fill="#257de0"/>
+      <text x="336.0327868852459" y="94" class="val">18 GB</text></svg></div></div><p class="foot">Times and speeds come from the llama.cpp engine log. Size is the model weights in memory.</p></div></body></html>

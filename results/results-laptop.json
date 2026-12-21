@@ -1,0 +1,49 @@
+{
+  "title": "Same prompt on a MacBook Pro M5 Pro, 48 GB",
+  "subtitle": "LM Studio, llama.cpp, GGUF builds, 32K context. One model in memory at a time.",
+  "footnote": "Times and speeds come from the llama.cpp engine log. Size is the model weights in memory.",
+  "models": [
+    {
+      "id": "qwen4",
+      "name": "Qwen4 35B-A3B",
+      "gen_s": 87.3,
+      "tokens": 5211,
+      "tps": 59.7,
+      "ttft_s": 0.82,
+      "load_s": 6.8,
+      "mem_gb": 30.5,
+      "avg_w": 41.5,
+      "avg_gpu_w": 18.9,
+      "energy_wh": 1.0,
+      "power_samples": 89
+    },
+    {
+      "id": "muse",
+      "name": "Muse Glimmer",
+      "gen_s": 307.9,
+      "tokens": 4627,
+      "tps": 15.0,
+      "ttft_s": 0.77,
+      "load_s": 3.9,
+      "mem_gb": 18.2,
+      "avg_w": 45.6,
+      "avg_gpu_w": 16.5,
+      "energy_wh": 3.9,
+      "power_samples": 306
+    },
+    {
+      "id": "inkling",
+      "name": "Inkling 2 Mini",
+      "gen_s": 2692.1,
+      "tokens": 32076,
+      "tps": 11.9,
+      "ttft_s": 0.87,
+      "load_s": 5.0,
+      "mem_gb": 18.1,
+      "avg_w": 45.0,
+      "avg_gpu_w": 29.9,
+      "energy_wh": 33.7,
+      "power_samples": 2694
+    }
+  ]
+}
