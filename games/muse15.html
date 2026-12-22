@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe — Unbeatable AI &amp; Two Players</title>
+<style>
+  :root{
+    --x:#22d3ee;
+    --o:#fb7185;
+    --accent:#a78bfa;
+    --gold:#facc15;
+    --text:#f1f5f9;
+    --muted:#94a3b8;
+    --border:rgba(255,255,255,.12);
+    --surface:rgba(255,255,255,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%}
+  body{
+    min-height:100vh;
+    display:grid;
+    place-items:center;
+    padding:24px 16px;
+    font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(620px 420px at 12% 8%, rgba(34,211,238,.24), transparent 60%),
+      radial-gradient(640px 460px at 88% 92%, rgba(251,113,133,.20), transparent 62%),
+      linear-gradient(135deg,#070b1f,#171233 55%,#0b1026);
+    overflow-x:hidden;
+  }
+  .blob{position:fixed;border-radius:50%;filter:blur(70px);opacity:.35;pointer-events:none;z-index:0}
+  .blob-1{width:340px;height:340px;background:#0891b2;top:-90px;left:-80px}
+  .blob-2{width:320px;height:320px;background:#be123c;bottom:-110px;right:-70px}
+
+  .card{
+    position:relative;z-index:1;
+    width:min(520px,100%);
+    padding:clamp(22px,4vw,34px);
+    border-radius:28px;
+    background:rgba(10,15,35,.68);
+    border:1px solid var(--border);
+    box-shadow:0 30px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+    text-align:center;
+    animation:rise .45s ease both;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+  header{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .logo{display:flex;align-items:center;gap:12px;font-size:30px;line-height:1}
+  .logo-x{color:var(--x);font-weight:900;text-shadow:0 0 24px rgba(34,211,238,.65)}
+  .logo-o{width:24px;height:24px;border:5px solid var(--o);border-radius:50%;box-shadow:0 0 22px rgba(251,113,133,.55)}
+  h1{font-size:clamp(2rem,6vw,2.7rem);line-height:1.05;letter-spacing:-.03em;font-weight:900}
+  .subtitle{color:var(--muted);font-size:.94rem;line-height:1.5}
+
+  .mode-toggle{
+    display:grid;grid-template-columns:1fr 1fr;gap:6px;
+    margin-top:22px;padding:6px;border-radius:999px;
+    background:rgba(255,255,255,.06);border:1px solid var(--border);
+  }
+  .mode-btn{
+    appearance:none;border:0;cursor:pointer;font:inherit;font-weight:800;
+    padding:11px 14px;border-radius:999px;background:transparent;color:#cbd5e1;
+    transition:background .2s ease,color .2s ease,box-shadow .2s ease,transform .15s ease;
+  }
+  .mode-btn:hover{color:#fff}
+  .mode-btn:active{transform:scale(.98)}
+  .mode-btn.active{background:linear-gradient(135deg,#06b6d4,#8b5cf6);color:#fff;box-shadow:0 8px 24px rgba(99,102,241,.45)}
+  .mode-btn:focus-visible,.btn:focus-visible,.cell:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+  .scoreboard{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+  .score-card{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:14px 8px 12px;border-radius:18px;
+    background:var(--surface);border:1px solid var(--border);
+  }
+  .score-x{box-shadow:inset 0 3px 0 var(--x)}
+  .score-o{box-shadow:inset 0 3px 0 var(--o)}
+  .score-draws{box-shadow:inset 0 3px 0 #64748b}
+  .score-symbol{font-size:1.35rem;font-weight:900;line-height:1}
+  .score-x .score-symbol{color:var(--x)} .score-o .score-symbol{color:var(--o)}
+  .score-draws .score-symbol{color:#cbd5e1}
+  .score-label{font-size:.68rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);min-height:2em;display:flex;align-items:center}
+  .score-value{font-size:1.65rem;font-weight:900;line-height:1}
+  @keyframes bump{40%{transform:scale(1.07)}}
+  .score-card.bump{animation:bump .35s ease}
+
+  .status{
+    margin-top:18px;padding:13px 16px;border-radius:16px;
+    display:flex;align-items:center;justify-content:center;gap:12px;
+    background:linear-gradient(135deg,rgba(34,211,238,.12),rgba(167,139,250,.12));
+    border:1px solid rgba(255,255,255,.13);
+  }
+  .turn-badge{
+    width:36px;height:36px;flex:0 0 auto;display:grid;place-items:center;
+    border-radius:50%;font-weight:900;font-size:1.05rem;border:2px solid currentColor;
+  }
+  .badge-x{color:var(--x)} .badge-o{color:var(--o)}
+  #statusText{font-weight:800;line-height:1.35}
+  .round-info{margin-top:10px;color:var(--muted);font-size:.85rem;font-weight:600}
+
+  .board-wrap{position:relative;width:min(420px,100%);margin:18px auto 0}
+  .board{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+    width:100%;aspect-ratio:1/1;
+  }
+  .cell{
+    position:relative;appearance:none;font:inherit;border-radius:18px;cursor:pointer;
+    background:var(--surface);border:1px solid rgba(255,255,255,.11);
+    display:grid;place-items:center;min-height:0;color:var(--text);
+    transition:transform .15s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease;
+  }
+  .cell.empty:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);transform:translateY(-2px)}
+  .cell.empty:active{transform:scale(.97)}
+  .cell.filled{cursor:default}
+  .cell.winning{
+    background:rgba(250,204,21,.18);border-color:var(--gold);
+    animation:winPulse 1s ease-in-out infinite;
+  }
+  @keyframes winPulse{
+    0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(250,204,21,.35)}
+    50%{transform:scale(1.045);box-shadow:0 0 26px 5px rgba(250,204,21,.30)}
+  }
+  .board[data-turn="X"] .cell.empty:hover::after{content:"X";color:var(--x)}
+  .board[data-turn="O"] .cell.empty:hover::after{content:"O";color:var(--o)}
+  .cell.empty::after{font-size:clamp(2.2rem,9vw,3.3rem);font-weight:900;opacity:.22;line-height:1;pointer-events:none}
+
+  .mark-svg{width:66%;height:66%;display:block}
+  .mark-svg :is(path,circle){fill:none;stroke-linecap:round;stroke-width:11}
+  .mark-svg.x path{stroke:var(--x);stroke-dasharray:60;stroke-dashoffset:60;animation:drawMark .25s ease forwards}
+  .mark-svg.x .x2{animation-delay:.12s}
+  .mark-svg.o circle{stroke:var(--o);stroke-dasharray:202;stroke-dashoffset:202;animation:drawMark .42s ease forwards}
+  @keyframes drawMark{to{stroke-dashoffset:0}}
+
+  .win-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+  .win-line line{
+    stroke:var(--gold);stroke-width:7;stroke-linecap:round;
+    stroke-dasharray:1;stroke-dashoffset:1;
+    filter:drop-shadow(0 2px 8px rgba(250,204,21,.65));
+    transition:stroke-dashoffset .45s ease .05s;
+  }
+  .win-line.show line{stroke-dashoffset:0}
+
+  .confetti-piece{
+    position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;
+    pointer-events:none;z-index:5;animation:confettiFall 1s ease-in forwards;
+  }
+  @keyframes confettiFall{to{transform:translateY(380px) rotate(720deg);opacity:0}}
+
+  .controls{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
+  .btn{
+    appearance:none;border:0;font:inherit;font-weight:800;cursor:pointer;
+    padding:13px 22px;border-radius:999px;transition:transform .15s ease,filter .2s ease,background .2s ease;
+  }
+  .btn:active{transform:scale(.97)}
+  .primary{background:linear-gradient(135deg,#06b6d4,#8b5cf6);color:#fff;box-shadow:0 12px 28px rgba(99,102,241,.42)}
+  .primary:hover{filter:brightness(1.08)}
+  .secondary{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid var(--border)}
+  .secondary:hover{background:rgba(255,255,255,.14)}
+
+  .hint{margin-top:18px;color:var(--muted);font-size:.86rem;line-height:1.7}
+  kbd{
+    padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.16);border-bottom-width:2px;font:inherit;font-size:.78rem;color:#e2e8f0;
+  }
+
+  @media (max-width:480px){
+    body{padding:14px 10px}
+    .card{border-radius:22px}
+    .board{gap:9px}
+    .cell{border-radius:14px}
+    .btn{padding:12px 18px}
+  }
+</style>
+</head>
+<body>
+<div class="blob blob-1" aria-hidden="true"></div>
+<div class="blob blob-2" aria-hidden="true"></div>
+
+<main class="card">
+  <header>
+    <div class="logo" aria-hidden="true"><span class="logo-x">X</span><span class="logo-o"></span></div>
+    <h1>Tic-Tac-Toe</h1>
+    <p class="subtitle">Local multiplayer &amp; an unbeatable computer opponent.<br>The first to three in a row wins the round.</p>
+  </header>
+
+  <div class="mode-toggle" role="group" aria-label="Game mode">
+    <button type="button" class="mode-btn active" id="modePvpBtn" aria-pressed="true">Two Players</button>
+    <button type="button" class="mode-btn" id="modeAiBtn" aria-pressed="false">vs Computer</button>
+  </div>
+
+  <section class="scoreboard" aria-label="Score tally">
+    <div class="score-card score-x" id="cardX">
+      <span class="score-symbol">X</span>
+      <span class="score-label" id="labelX">Player X</span>
+      <span class="score-value" id="scoreX">0</span>
+    </div>
+    <div class="score-card score-draws" id="cardDraws">
+      <span class="score-symbol">=</span>
+      <span class="score-label">Draws</span>
+      <span class="score-value" id="scoreDraws">0</span>
+    </div>
+    <div class="score-card score-o" id="cardO">
+      <span class="score-symbol">O</span>
+      <span class="score-label" id="labelO">Player O</span>
+      <span class="score-value" id="scoreO">0</span>
+    </div>
+  </section>
+
+  <div class="status" id="status" role="status" aria-live="polite">
+    <span class="turn-badge badge-x" id="turnBadge">X</span>
+    <p id="statusText">Player X's turn</p>
+  </div>
+  <p class="round-info" id="roundInfo">Round 1</p>
+
+  <div class="board-wrap" id="boardWrap">
+    <svg class="win-line" id="winLineWrap" viewBox="0 0 300 300" aria-hidden="true">
+      <line id="winLine" pathLength="1" x1="50" y1="50" x2="250" y2="50"></line>
+    </svg>
+    <div class="board" id="board" role="grid" aria-label="Tic-tac-toe board. Use arrow keys to move, Enter to play."></div>
+  </div>
+
+  <div class="controls">
+    <button type="button" class="btn primary" id="restartBtn">↻ &nbsp;Restart Round</button>
+    <button type="button" class="btn secondary" id="resetScoresBtn">Reset Scores</button>
+  </div>
+
+  <p class="hint">Click a square, press <kbd>1</kbd>–<kbd>9</kbd>, or use the arrow keys + <kbd>Enter</kbd>.<br><kbd>R</kbd> restarts the round. Scores are kept across rounds.</p>
+  <noscript><p style="margin-top:12px;color:#fca5a5">This game requires JavaScript.</p></noscript>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  var WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+  var PREF_ORDER = [4,0,2,6,8,1,3,5,7]; // centre, corners, then edges — all perfect moves
+
+  var boardEl       = document.getElementById('board');
+  var boardWrap     = document.getElementById('boardWrap');
+  var winLineWrap   = document.getElementById('winLineWrap');
+  var winLine       = document.getElementById('winLine');
+  var statusText    = document.getElementById('statusText');
+  var turnBadge     = document.getElementById('turnBadge');
+  var roundInfo     = document.getElementById('roundInfo');
+  var modePvpBtn    = document.getElementById('modePvpBtn');
+  var modeAiBtn     = document.getElementById('modeAiBtn');
+  var scoreXEl      = document.getElementById('scoreX');
+  var scoreOEl      = document.getElementById('scoreO');
+  var scoreDrawsEl  = document.getElementById('scoreDraws');
+  var labelX        = document.getElementById('labelX');
+  var labelO        = document.getElementById('labelO');
+  var cardX         = document.getElementById('cardX');
+  var cardO         = document.getElementById('cardO');
+  var cardDraws     = document.getElementById('cardDraws');
+
+  var mode = 'pvp'; // 'pvp' | 'ai'
+  var board = Array(9).fill(null);
+  var currentPlayer = 'X';
+  var gameActive = false;
+  var roundNumber = 1;
+  var roundToken = 0;      // cancels a pending AI move if the round restarts
+  var focusedIndex = 0;
+  var cells = [];
+
+  var scoresByMode = {
+    pvp: { X: 0, O: 0, draws: 0 },
+    ai:  { X: 0, O: 0, draws: 0 }
+  };
+
+  function posLabel(i){
+    return 'Row ' + (Math.floor(i / 3) + 1) + ', Column ' + ((i % 3) + 1);
+  }
+
+  function markSVG(player){
+    if (player === 'X'){
+      return '<svg class="mark-svg x" viewBox="0 0 100 100" aria-hidden="true">' +
+             '<path class="x1" d="M30 30 L70 70"/><path class="x2" d="M70 30 L30 70"/></svg>';
+    }
+    return '<svg class="mark-svg o" viewBox="0 0 100 100" aria-hidden="true">' +
+           '<circle cx="50" cy="50" r="32"/></svg>';
+  }
+
+  function createBoard(){
+    boardEl.innerHTML = '';
+    cells = [];
+    for (var i = 0; i < 9; i++){
+      (function(index){
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cell empty';
+        btn.setAttribute('role', 'gridcell');
+        btn.tabIndex = index === 0 ? 0 : -1;
+        btn.setAttribute('aria-label', posLabel(index) + ' - empty');
+        btn.addEventListener('click', function(){ handleCellClick(index); });
+        boardEl.appendChild(btn);
+        cells[index] = btn;
+      })(i);
+    }
+  }
+
+  function getWinner(b){
+    for (var k = 0; k < WIN_LINES.length; k++){
+      var combo = WIN_LINES[k];
+      if (b[combo[0]] && b[combo[0]] === b[combo[1]] && b[combo[1]] === b[combo[2]]){
+        return { player: b[combo[0]], combo: combo };
+      }
+    }
+    return null;
+  }
+
+  /* Perfect play via minimax — the computer can never lose. */
+  function minimax(b, isMaximizing, depth){
+    var result = getWinner(b);
+    if (result) return result.player === 'O' ? (10 - depth) : (depth - 10);
+    if (b.every(function(c){ return c !== null; })) return 0;
+
+    var i;
+    if (isMaximizing){ // computer (O)
+      var best = -Infinity;
+      for (i = 0; i < 9; i++){
+        if (!b[i]){ b[i] = 'O'; best = Math.max(best, minimax(b, false, depth + 1)); b[i] = null; }
+      }
+      return best;
+    }
+    var lowest = Infinity;
+    for (i = 0; i < 9; i++){
+      if (!b[i]){ b[i] = 'X'; lowest = Math.min(lowest, minimax(b, true, depth + 1)); b[i] = null; }
+    }
+    return lowest;
+  }
+
+  function findBestMove(){
+    var bestScore = -Infinity, bestIndex = -1;
+    for (var k = 0; k < PREF_ORDER.length; k++){
+      var idx = PREF_ORDER[k];
+      if (!board[idx]){
+        board[idx] = 'O';
+        var score = minimax(board, false, 0);
+        board[idx] = null;
+        if (score > bestScore){ bestScore = score; bestIndex = idx; }
+      }
+    }
+    return bestIndex;
+  }
+
+  function renderCell(index, player){
+    var cell = cells[index];
+    cell.innerHTML = markSVG(player);
+    cell.classList.remove('empty');
+    cell.classList.add('filled', player === 'X' ? 'is-x' : 'is-o');
+    cell.setAttribute('aria-label', posLabel(index) + ' - ' + player);
+  }
+
+  function clearBoardUI(){
+    cells.forEach(function(cell, i){
+      cell.innerHTML = '';
+      cell.className = 'cell empty';
+      cell.tabIndex = i === 0 ? 0 : -1;
+      cell.setAttribute('aria-label', posLabel(i) + ' - empty');
+    });
+    focusedIndex = 0;
+    winLineWrap.classList.remove('show');
+  }
+
+  function refreshStatus(){
+    turnBadge.textContent = currentPlayer;
+    turnBadge.className = 'turn-badge ' + (currentPlayer === 'X' ? 'badge-x' : 'badge-o');
+    // Only show a hover ghost when a human is about to play.
+    var humanTurn = gameActive && !(mode === 'ai' && currentPlayer === 'O');
+    boardEl.dataset.turn = humanTurn ? currentPlayer : '';
+    if (mode === 'pvp'){
+      statusText.textContent = "Player " + currentPlayer + "'s turn";
+    } else if (currentPlayer === 'X'){
+      statusText.textContent = 'Your turn — play X';
+    } else {
+      statusText.textContent = 'Computer is thinking…';
+    }
+  }
+
+  function updateScoreLabels(){
+    labelX.textContent = mode === 'ai' ? 'You (X)' : 'Player X';
+    labelO.textContent = mode === 'ai' ? 'Computer (O)' : 'Player O';
+  }
+
+  function updateScoresUI(){
+    var s = scoresByMode[mode];
+    scoreXEl.textContent = s.X;
+    scoreOEl.textContent = s.O;
+    scoreDrawsEl.textContent = s.draws;
+  }
+
+  function bump(el){
+    el.classList.remove('bump');
+    void el.offsetWidth; // restart animation
+    el.classList.add('bump');
+  }
+
+  function centerOf(index){
+    return { x: (index % 3) * 100 + 50, y: Math.floor(index / 3) * 100 + 50 };
+  }
+
+  function highlightWin(combo){
+    combo.forEach(function(i){ cells[i].classList.add('winning'); });
+    var a = centerOf(combo[0]), b = centerOf(combo[2]);
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var len = Math.hypot(dx, dy) || 1, ext = 20;
+    winLine.setAttribute('x1', (a.x - (dx / len) * ext).toFixed(1));
+    winLine.setAttribute('y1', (a.y - (dy / len) * ext).toFixed(1));
+    winLine.setAttribute('x2', (b.x + (dx / len) * ext).toFixed(1));
+    winLine.setAttribute('y2', (b.y + (dy / len) * ext).toFixed(1));
+    requestAnimationFrame(function(){ winLineWrap.classList.add('show'); });
+  }
+
+  function celebrate(winner){
+    var colors = winner === 'X'
+      ? ['#22d3ee','#facc15','#a78bfa','#34d399']
+      : ['#fb7185','#facc15','#a78bfa','#38bdf8'];
+    for (var i = 0; i < 30; i++){
+      var piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.left = (5 + Math.random() * 90) + '%';
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDelay = (Math.random() * 0.12).toFixed(2) + 's';
+      boardWrap.appendChild(piece);
+      (function(el){ setTimeout(function(){ el.remove(); }, 1200); })(piece);
+    }
+  }
+
+  function endGame(winner, combo, isDraw){
+    gameActive = false;
+    boardEl.dataset.turn = '';
+    var s = scoresByMode[mode];
+
+    if (winner){
+      s[winner]++;
+      highlightWin(combo);
+      turnBadge.textContent = winner;
+      turnBadge.className = 'turn-badge ' + (winner === 'X' ? 'badge-x' : 'badge-o');
+      statusText.textContent = mode === 'ai'
+        ? (winner === 'X' ? '🎉 You win this round!' : 'Computer wins this round.')
+        : '🎉 Player ' + winner + ' wins this round!';
+      bump(winner === 'X' ? cardX : cardO);
+      celebrate(winner);
+    } else if (isDraw){
+      s.draws++;
+      statusText.textContent = "🤝 It's a draw! Nobody gets the bragging rights.";
+      bump(cardDraws);
+    }
+    updateScoresUI();
+  }
+
+  function scheduleAI(){
+    var token = roundToken;
+    setTimeout(function(){
+      if (token !== roundToken || !gameActive) return;
+      var idx = findBestMove();
+      if (idx >= 0) performMove(idx);
+    }, 480);
+  }
+
+  function performMove(index){
+    board[index] = currentPlayer;
+    renderCell(index, currentPlayer);
+
+    var result = getWinner(board);
+    if (result){ endGame(result.player, result.combo); return; }
+    if (board.every(function(c){ return c !== null; })){ endGame(null, null, true); return; }
+
+    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+    refreshStatus();
+    if (mode === 'ai' && currentPlayer === 'O') scheduleAI();
+  }
+
+  function handleCellClick(index){
+    if (!gameActive) return;
+    if (mode === 'ai' && currentPlayer === 'O') return; // computer's turn
+    if (board[index]) return;
+    performMove(index);
+  }
+
+  function startRound(){
+    roundToken++;
+    board = Array(9).fill(null);
+    currentPlayer = 'X';
+    gameActive = true;
+    clearBoardUI();
+    roundInfo.textContent = 'Round ' + roundNumber + ' • ' +
+      (mode === 'ai' ? 'You (X) vs Computer (O)' : 'Player X vs Player O');
+    refreshStatus();
+    updateScoresUI();
+  }
+
+  function restart(){
+    roundNumber++;
+    startRound();
+  }
+
+  function switchMode(newMode){
+    if (newMode === mode) return;
+    mode = newMode;
+    roundNumber = 1;
+    var pvpActive = newMode === 'pvp';
+    modePvpBtn.classList.toggle('active', pvpActive);
+    modeAiBtn.classList.toggle('active', !pvpActive);
+    modePvpBtn.setAttribute('aria-pressed', String(pvpActive));
+    modeAiBtn.setAttribute('aria-pressed', String(!pvpActive));
+    updateScoreLabels();
+    startRound();
+  }
+
+  function setFocus(index){
+    focusedIndex = index;
+    cells.forEach(function(c, i){ c.tabIndex = i === index ? 0 : -1; });
+    cells[index].focus({ preventScroll: true });
+  }
+
+  /* Arrow-key navigation across the board. */
+  boardEl.addEventListener('keydown', function(e){
+    var dirs = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+    if (!dirs[e.key]) return;
+    e.preventDefault();
+    var row = Math.floor(focusedIndex / 3), col = focusedIndex % 3;
+    var nextRow = (row + dirs[e.key][0] + 3) % 3;
+    var nextCol = (col + dirs[e.key][1] + 3) % 3;
+    setFocus(nextRow * 3 + nextCol);
+  });
+
+  /* Number keys 1–9 and R to restart. */
+  document.addEventListener('keydown', function(e){
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key >= '1' && e.key <= '9'){
+      var idx = Number(e.key) - 1;
+      setFocus(idx);
+      handleCellClick(idx);
+    } else if ((e.key === 'r' || e.key === 'R') &&
+               !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)){
+      restart();
+    }
+  });
+
+  modePvpBtn.addEventListener('click', function(){ switchMode('pvp'); });
+  modeAiBtn.addEventListener('click', function(){ switchMode('ai'); });
+  document.getElementById('restartBtn').addEventListener('click', restart);
+  document.getElementById('resetScoresBtn').addEventListener('click', function(){
+    scoresByMode[mode] = { X: 0, O: 0, draws: 0 };
+    roundNumber = 1;
+    startRound();
+  });
+
+  createBoard();
+  updateScoreLabels();
+  startRound();
+})();
+</script>
+</body>
+</html>

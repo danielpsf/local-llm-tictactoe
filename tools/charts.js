@@ -1,8 +1,12 @@
 // Builds a static small-multiples bar chart page from data.json. Usage: node charts.js <data.json> <out.html>
 const fs = require('fs');
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+// 62 s, 2 min 59 s, 1 h 7 min 55 s
+const dur = v => { const s = Math.round(v), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+  return h ? `${h} h ${m} min ${r} s` : m ? `${m} min ${r} s` : `${r} s`; };
+console.assert(dur(62) === '1 min 2 s' && dur(4075) === '1 h 7 min 55 s' && dur(45) === '45 s');
 const metrics = [
-  { k: 'gen_s', t: 'Time to write the game', u: 's', f: v => Math.round(v).toLocaleString('en-US') + ' s' },
+  { k: 'gen_s', t: 'Time to write the game', u: 's', f: dur },
   { k: 'tokens', t: 'Tokens generated (thinking + answer)', u: '', f: v => v.toLocaleString('en-US') },
   { k: 'tps', t: 'Generation speed', u: 'tok/s', f: v => v.toFixed(1) + ' tok/s' },
   { k: 'mem_gb', t: 'Model size in memory', u: 'GB', f: v => v.toFixed(0) + ' GB' },

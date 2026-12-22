@@ -32,6 +32,21 @@
       "power_samples": 306
     },
     {
+      "id": "muse15",
+      "name": "Muse Glimmer 1.5",
+      "gen_s": 889.1,
+      "tokens": 14669,
+      "tps": 16.5,
+      "ttft_s": 1.11,
+      "load_s": 3.4,
+      "mem_gb": 17.4,
+      "avg_w": 49.1,
+      "avg_gpu_w": 21.7,
+      "energy_wh": 12.1,
+      "computer_never_loses": true,
+      "opus_score": 8
+    },
+    {
       "id": "inkling",
       "name": "Inkling 2 Mini",
       "gen_s": 2692.1,

@@ -24,7 +24,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.evaluate(TAG_CELLS);
     const fd = fs.mkdtempSync(path.join(os.tmpdir(), n + '-')); let f = 0;
     const shot = async (k = 1) => { for (let i = 0; i < k; i++) await p.screenshot({ path: `${fd}/${String(f++).padStart(3, '0')}.png` }); };
-    const board = () => p.evaluate(() => [...document.querySelectorAll('[data-ttt-idx]')].map(c => c.textContent.trim() || c.dataset.mark || (c.querySelector('.mark.x') ? 'X' : c.querySelector('.mark.o') ? 'O' : '')));
+    const board = () => p.evaluate(() => [...document.querySelectorAll('[data-ttt-idx]')].map(c => c.textContent.trim() || c.dataset.mark || (c.querySelector('.mark.x') || c.classList.contains('is-x') || /[-:] X$/.test(c.getAttribute('aria-label') || '') ? 'X' : c.querySelector('.mark.o') || c.classList.contains('is-o') || /[-:] O$/.test(c.getAttribute('aria-label') || '') ? 'O' : '')));
     const over = bd => W.some(([a, c, d]) => bd[a] && bd[a] === bd[c] && bd[a] === bd[d]) || bd.every(Boolean);
     await shot(2);
     for (let t = 0; t < 5; t++) {

@@ -1,12 +1,91 @@
 {
-  "title": "Five local models, one prompt",
+  "title": "Six local models, one prompt",
   "subtitle": "Mac Studio M2 Ultra, 128 GB. LM Studio, llama.cpp, GGUF builds, 32K context. One model in memory at a time.",
   "footnote": "Times and speeds come from the llama.cpp engine log. Size is the model weights in memory.",
   "models": [
-    { "id": "muse", "name": "Muse Glimmer", "gen_s": 179.2, "tokens": 4290, "tps": 24.1, "ttft_s": 1.04, "load_s": 2.8, "mem_gb": 18.2, "avg_w": 104.1, "energy_wh": 5.2, "computer_never_loses": true, "opus_score": 7 },
-    { "id": "qwen", "name": "Qwen 3.8 Flash Next", "gen_s": 669.6, "tokens": 25592, "tps": 38.2, "ttft_s": 1.06, "load_s": 27.6, "mem_gb": 90.4, "avg_w": 59.3, "energy_wh": 11.0, "computer_never_loses": true, "opus_score": 9 },
-    { "id": "qwen4", "name": "Qwen4 35B-A3B", "gen_s": 61.5, "tokens": 4024, "tps": 65.4, "ttft_s": 0.39, "load_s": 3.5, "mem_gb": 37.0, "avg_w": 49.0, "energy_wh": 0.8, "computer_never_loses": false, "opus_score": 4 },
-    { "id": "mistral5", "name": "Mistral 5 Nano", "gen_s": 546.0, "tokens": 20938, "tps": 38.3, "ttft_s": 0.71, "load_s": 7.4, "mem_gb": 63.3, "avg_w": 71.1, "energy_wh": 10.8, "computer_never_loses": true, "opus_score": 9 },
-    { "id": "inkling", "name": "Inkling 2 Mini", "gen_s": 4075.2, "tokens": 27595, "tps": 6.8, "ttft_s": 0.68, "load_s": 2.8, "mem_gb": 18.1, "avg_w": 77.1, "energy_wh": 87.2, "computer_never_loses": true, "opus_score": 9 }
+    {
+      "id": "muse",
+      "name": "Muse Glimmer",
+      "gen_s": 179.2,
+      "tokens": 4290,
+      "tps": 24.1,
+      "ttft_s": 1.04,
+      "load_s": 2.8,
+      "mem_gb": 18.2,
+      "avg_w": 104.1,
+      "energy_wh": 5.2,
+      "computer_never_loses": true,
+      "opus_score": 7
+    },
+    {
+      "id": "muse15",
+      "name": "Muse Glimmer 1.5",
+      "gen_s": 681.9,
+      "tokens": 15901,
+      "tps": 23.3,
+      "ttft_s": 1.33,
+      "load_s": 4.7,
+      "mem_gb": 17.4,
+      "avg_w": 101.3,
+      "energy_wh": 19.2,
+      "computer_never_loses": true,
+      "opus_score": 9
+    },
+    {
+      "id": "qwen",
+      "name": "Qwen 3.8 Flash Next",
+      "gen_s": 669.6,
+      "tokens": 25592,
+      "tps": 38.2,
+      "ttft_s": 1.06,
+      "load_s": 27.6,
+      "mem_gb": 90.4,
+      "avg_w": 59.3,
+      "energy_wh": 11.0,
+      "computer_never_loses": true,
+      "opus_score": 9
+    },
+    {
+      "id": "qwen4",
+      "name": "Qwen4 35B-A3B",
+      "gen_s": 61.5,
+      "tokens": 4024,
+      "tps": 65.4,
+      "ttft_s": 0.39,
+      "load_s": 3.5,
+      "mem_gb": 37.0,
+      "avg_w": 49.0,
+      "energy_wh": 0.8,
+      "computer_never_loses": false,
+      "opus_score": 4
+    },
+    {
+      "id": "mistral5",
+      "name": "Mistral 5 Nano",
+      "gen_s": 546.0,
+      "tokens": 20938,
+      "tps": 38.3,
+      "ttft_s": 0.71,
+      "load_s": 7.4,
+      "mem_gb": 63.3,
+      "avg_w": 71.1,
+      "energy_wh": 10.8,
+      "computer_never_loses": true,
+      "opus_score": 9
+    },
+    {
+      "id": "inkling",
+      "name": "Inkling 2 Mini",
+      "gen_s": 4075.2,
+      "tokens": 27595,
+      "tps": 6.8,
+      "ttft_s": 0.68,
+      "load_s": 2.8,
+      "mem_gb": 18.1,
+      "avg_w": 77.1,
+      "energy_wh": 87.2,
+      "computer_never_loses": true,
+      "opus_score": 9
+    }
   ]
 }
