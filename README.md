@@ -124,7 +124,11 @@ The green line is the power of the whole machine. The yellow line is the GPU. Fr
 4. Mistral 5 Nano
 5. Inkling 2 Mini
 
-The low block between Qwen 3.8 and Qwen4 is a model download, with no generation. The block between Mistral and the long Inkling run is a first Inkling attempt with the wrong context size (1 million tokens). We stopped that attempt and do not count it. Muse Glimmer 1.5 ran on the next day, so this graph does not show it.
+The low block between Qwen 3.8 and Qwen4 is a model download, with no generation. The block between Mistral and the long Inkling run is a first Inkling attempt with the wrong context size (1 million tokens). We stopped that attempt and do not count it. Muse Glimmer 1.5 ran on the next day:
+
+![Power of the Mac Studio during the Muse Glimmer 1.5 run, from Grafana](media/grafana-power-day2.png)
+
+The small bump before the run is the model download.
 
 ## The same test on a laptop
 
@@ -146,6 +150,10 @@ Only 4 of the 6 models fit in 48 GB. Mistral 5 Nano (63 GB) and Qwen 3.8 Flash N
 | Inkling 2 Mini | Laptop | 44 min 52 s | 32 076 | 11.9 tok/s | 45 W | 33.7 Wh | Yes, 0 losses in 569 games | 9 of 10 |
 
 Power on both machines is the macmon `all_power` value during the generation.
+
+![Power during each run, Mac Studio and laptop](media/power.png)
+
+The power data behind this chart is in [`results/power-studio.json`](results/power-studio.json) and [`results/power-laptop.json`](results/power-laptop.json). [`tools/power-chart.js`](tools/power-chart.js) draws it.
 
 ### Speed and energy
 
